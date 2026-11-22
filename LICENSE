@@ -1,28 +1,73 @@
-Parachute Public License (PPL) v1.0
+Local Cortex License (working draft, 2026-11-22)
 
-Copyright (c) 2025 Manuel Flores-Ramirez
+Copyright (c) 2025-2026 Manuel Flores-Ramirez
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, subject to the following conditions:
+This draft applies to the Local Cortex repository only. It is not the Parachute
+Public License. It is not MIT, Apache-2.0, AGPL-3.0, or Elastic License 2.0.
+Those were discussed and none was selected. This file is the working grant
+that lets civilian governments and other institutions use Local Cortex, and
+lets the copyright holder sell that use. The separate restriction on third
+parties reselling it as their own product is still open and is not in force
+here.
 
-**Prohibited Uses:**
+Grant
+-----
 
-The Software shall not be used by or for:
+The copyright holder grants any person, company, educational institution, and
+civilian public institution — including civilian government agencies —
+permission to use, copy, and modify this software and its documentation (the
+"Software") for their own purposes.
 
-1. Any government, military, intelligence, or law enforcement agency.
+The copyright holder may sell Local Cortex, installation, training, support,
+maintenance, and additional licenses to those same persons and institutions,
+including civilian governments and universities.
+
+Nothing in this draft charges a fee for the grant above. A sale is an
+additional contract with the copyright holder, not a condition of this grant.
+
+Still prohibited
+----------------
+
+The government allowance does not waive the ethical limits carried forward
+from Cursor Cortex. The Software shall not be used by or for:
+
+1. Any military, intelligence, or law enforcement agency.
 2. Any entity engaged in surveillance, predictive policing, or biometric tracking.
 3. Border enforcement agencies or immigration detention contractors.
-4. Companies such as (but not limited to): Palantir Technologies Inc., NSO Group, Anduril Industries, Amazon Rekognition, Clearview AI, ShotSpotter, and the Israel Defense Forces (IDF).
-5. Any entity involved in the development, deployment, or support of weapons systems, carceral technologies, or technologies intended to harm marginalized populations.
+4. Companies such as (but not limited to): Palantir Technologies Inc., NSO
+   Group, Anduril Industries, Amazon Rekognition, Clearview AI, ShotSpotter,
+   and the Israel Defense Forces (IDF).
+5. Any entity involved in the development, deployment, or support of weapons
+   systems, carceral technologies, or technologies intended to harm
+   marginalized populations.
 
-**Permission is conditional** upon not violating the above prohibited uses.
+Permission is conditional on not violating those prohibited uses. A civilian
+planning secretariat, public university, development bank, or similar public
+institution is not, by that status alone, one of the prohibited users.
 
-**Termination:**
-If any user, distributor, or contributor violates these conditions, their rights under this license shall terminate automatically and immediately.
+Termination
+-----------
+
+If a user, distributor, or contributor violates the prohibited uses, their
+rights under this draft terminate automatically.
+
+What this draft does not decide
+-------------------------------
+
+It does not yet limit third parties from reselling copies, shipping modified
+versions as their own product, offering the Software as a competing hosted or
+managed service, charging for installation or support, or embedding the engine
+in another application. Do not treat this file as that restriction. Do not
+describe Local Cortex as open source while that decision is open.
+
+Provenance
+----------
+
+Copies of Cursor Cortex already distributed under the Parachute Public License
+v1.0 keep that license. Publishing this draft does not relicense those copies,
+third-party dependencies, or contributions the copyright holder does not own.
+
+Warranty
+--------
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
-
-For full license and rationale, see: https://parachute.pub

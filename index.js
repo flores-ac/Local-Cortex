@@ -51,8 +51,8 @@ async function isModelAvailable() {
 // Initialize the server
 const server = new Server(
   {
-    name: 'cursor-cortex',
-    version: '1.0.0',
+    name: 'local-cortex',
+    version: '2.0.0-local.0',
   },
   {
     capabilities: {

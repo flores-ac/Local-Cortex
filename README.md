@@ -1,6 +1,10 @@
-# Cursor-Cortex: Structured Memory for AI Assistants
+# Local Cortex: Structured Memory for AI Assistants
 
-> Works with Cursor, Claude Code, and any MCP-compatible AI assistant.
+> Successor to Cursor Cortex. Works with Cursor, Claude Code, and any MCP-compatible AI assistant. Built for people, companies, universities, and civilian governments that need institutional memory they control.
+
+Cursor Cortex remains the legacy line and keeps the Parachute Public License. This repository is the line that receives new work. It still reads and writes `~/.cursor-cortex`, so existing memories stay in place. Run only one of the two servers at a time.
+
+Installation still needs `npm install --legacy-peer-deps` because of TensorFlow.js peer conflicts. Easier setup is an open task, tracked in [docs/EASIER-SETUP.md](docs/EASIER-SETUP.md). Product and license direction is in [docs/DIRECTION.md](docs/DIRECTION.md).
 
 **Solve AI assistant memory loss and context confusion.** Cursor-Cortex gives your AI the structured thinking and long-term memory it needs to actually help you build software.
 

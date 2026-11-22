@@ -1,11 +1,11 @@
 {
-  "name": "cursor-cortex",
-  "version": "1.2.0",
-  "description": "AI memory system that transforms Cursor into an experienced teammate with semantic search, knowledge archaeology, and team collaboration",
+  "name": "local-cortex",
+  "version": "2.0.0-local.0",
+  "description": "Local Cortex is the local-first successor to Cursor Cortex: institutional memory for any MCP assistant, including companies, universities, and civilian governments.",
   "main": "index.js",
   "type": "module",
   "bin": {
-    "cursor-cortex": "./cursor-cortex-cli.js"
+    "local-cortex": "./cursor-cortex-cli.js"
   },
   "scripts": {
     "start": "node index.js",
@@ -55,8 +55,8 @@
   "cursor": {
     "mcp": {
       "command": "node index.js",
-      "displayName": "Cursor-Cortex",
-      "description": "AI memory system that transforms Cursor into an experienced teammate with semantic search, knowledge archaeology, and team collaboration",
+      "displayName": "Local Cortex",
+      "description": "Local-first institutional memory for any MCP assistant. Successor to Cursor Cortex.",
       "debug": true
     }
   },

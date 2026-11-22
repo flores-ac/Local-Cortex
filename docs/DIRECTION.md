@@ -1,0 +1,62 @@
+# Local Cortex
+
+Local Cortex is the successor to Cursor Cortex. Cursor Cortex stays available
+as the legacy product under the Parachute Public License. New work lands here.
+There is one main line of evolution.
+
+This direction was recorded on 2026-11-22 from the Cloud Cortex note
+`cortex-pitch / pitch/business-plan` ("Local Cortex como sucesor de Cursor
+Cortex y vía de adopción de Cloud Cortex"). That note is the source. The
+earlier decision to leave the Cursor Cortex engine untouched is not a veto on
+this successor.
+
+## What this repository is
+
+- A separate product name, independent of Cursor, so the same memory server
+  can be offered to any MCP assistant.
+- The place for installation, dependency, tool, and performance work.
+- A local product that is useful on its own. Cloud Cortex is the later choice
+  when an organization wants shared memory, permissions, and administration.
+- Customer knowledge stays the customer's. It remains portable and exportable.
+
+## What this repository is not
+
+- Not a government-specific product. Cortex Gov and Cortex EDU, if they
+  happen, are separate adaptations on this base.
+- Not a claim that a local install means processing never leaves the
+  building. The memory store is local. If the assistant calls a hosted model,
+  prompts and retrieved context go to that model.
+- Not a finished license. See `LICENSE`.
+
+## Memory store
+
+The store stays at `~/.cursor-cortex`. Renaming the product does not move
+existing notes, context, or tacit knowledge. Run either Local Cortex or
+Cursor Cortex, not both at once, because they share that directory.
+
+A checked migration into Cloud Cortex, preserving notes, sources, and
+relations, is still future work. It has not been proven in this repository.
+
+## License direction
+
+Civilian governments, public universities, and other institutions may use
+Local Cortex, and Flores AC may sell it to them. Military, intelligence, law
+enforcement, surveillance, border enforcement, and the named actors barred by
+the Parachute Public License stay barred.
+
+The exact limit on a third party reselling Local Cortex as their own product
+or as a competing hosted service is not chosen. MIT, Apache-2.0, AGPL-3.0,
+and Elastic License 2.0 were considered and not selected.
+
+## Branches
+
+- `main` — the successor line.
+- `stage` — the branch that is about to be released.
+- `dev` — the branch where the next change starts.
+
+## Relationship
+
+Local Cortex is meant to be the free local start. Cloud Cortex is the shared
+product a customer can choose later, from the same provider, with compatible
+formats. A customer can also pay for installation, training, support, and
+maintenance and never move to Cloud Cortex.

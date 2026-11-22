@@ -1,5 +1,6 @@
 /**
- * Configuration constants for Cursor-Cortex
+ * Configuration constants for Local Cortex.
+ * Storage stays at ~/.cursor-cortex so memories created by Cursor Cortex keep working.
  */
 
 import path from 'path';
@@ -21,7 +22,7 @@ export const STORAGE_PATHS = {
 
 // Server configuration
 export const SERVER_CONFIG = {
-  name: 'cursor-cortex',
+  name: 'local-cortex',
   version: '1.0.0',
   capabilities: {
     tools: {}
