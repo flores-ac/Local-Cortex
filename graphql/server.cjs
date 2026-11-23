@@ -6,8 +6,18 @@ const { homedir } = require('os');
 // Constants
 // ---------------------------------------------------------------------------
 
-const CORTEX_ROOT = join(homedir(), '.cursor-cortex');
+const WRITE_ROOT =
+  process.env.LOCAL_CORTEX_HOME || join(homedir(), '.local-cortex');
+const LEGACY_ROOT =
+  process.env.CURSOR_CORTEX_HOME || join(homedir(), '.cursor-cortex');
+const CORTEX_ROOT = WRITE_ROOT;
 const PORT = 4000;
+
+function readRoots() {
+  const roots = [WRITE_ROOT];
+  if (existsSync(LEGACY_ROOT) && LEGACY_ROOT !== WRITE_ROOT) roots.push(LEGACY_ROOT);
+  return roots;
+}
 
 const TIMEOUT = {
   PIPELINE_CONTEXT: 60_000,
@@ -170,18 +180,41 @@ const typeDefs = `#graphql
 `;
 
 // ---------------------------------------------------------------------------
-// CortexAPI – reads directly from ~/.cursor-cortex/ filesystem
+// CortexAPI – reads ~/.local-cortex, falls back to ~/.cursor-cortex
 // ---------------------------------------------------------------------------
 
 class CortexAPI {
   constructor(rootDir = CORTEX_ROOT) {
     this.rootDir = rootDir;
+    this.roots = rootDir === CORTEX_ROOT ? readRoots() : [rootDir];
     this.branchNotesDir = join(rootDir, 'branch_notes');
     this.contextDir = join(rootDir, 'context');
     this.knowledgeDir = join(rootDir, 'knowledge');
   }
 
   // ---- helpers -----------------------------------------------------------
+
+  resolveReadable(...segments) {
+    for (const root of this.roots) {
+      const p = join(root, ...segments);
+      if (existsSync(p)) return p;
+    }
+    return join(this.rootDir, ...segments);
+  }
+
+  mergeDirNames(...segments) {
+    const seen = new Set();
+    const names = [];
+    for (const root of this.roots) {
+      const dir = join(root, ...segments);
+      for (const name of this.safeDirRead(dir)) {
+        if (seen.has(name)) continue;
+        seen.add(name);
+        names.push(name);
+      }
+    }
+    return names;
+  }
 
   safeDirRead(dir) {
     try {
@@ -214,12 +247,13 @@ class CortexAPI {
   // ---- projects ----------------------------------------------------------
 
   listProjects() {
-    const projects = this.safeDirRead(this.branchNotesDir);
-    return projects.filter((p) => this.isDirectory(join(this.branchNotesDir, p)));
+    return this.mergeDirNames('branch_notes').filter((p) =>
+      this.roots.some((root) => this.isDirectory(join(root, 'branch_notes', p))),
+    );
   }
 
   getProjectDescription(projectName) {
-    const contextPath = join(this.contextDir, projectName, 'project_context.md');
+    const contextPath = this.resolveReadable('context', projectName, 'project_context.md');
     const content = this.safeFileRead(contextPath);
     if (!content) return null;
 
@@ -228,7 +262,7 @@ class CortexAPI {
   }
 
   getRelatedProjects(projectName) {
-    const contextPath = join(this.contextDir, projectName, 'project_context.md');
+    const contextPath = this.resolveReadable('context', projectName, 'project_context.md');
     const content = this.safeFileRead(contextPath);
     if (!content) return [];
 
@@ -244,14 +278,13 @@ class CortexAPI {
   // ---- branches ----------------------------------------------------------
 
   listBranches(projectName) {
-    const branchDir = join(this.branchNotesDir, projectName);
-    return this.safeDirRead(branchDir)
+    return this.mergeDirNames('branch_notes', projectName)
       .filter((f) => f.endsWith('.md'))
       .map((f) => f.replace(/\.md$/, ''));
   }
 
   getBranchNotes(projectName, branchName) {
-    const filePath = join(this.branchNotesDir, projectName, `${branchName}.md`);
+    const filePath = this.resolveReadable('branch_notes', projectName, `${branchName}.md`);
     const content = this.safeFileRead(filePath);
     if (!content) return [];
 
@@ -312,23 +345,16 @@ class CortexAPI {
   // ---- knowledge (tacit) ------------------------------------------------
 
   listKnowledgeFiles(projectName) {
-    const dir = projectName
-      ? join(this.knowledgeDir, projectName)
-      : this.knowledgeDir;
-    if (!this.isDirectory(dir)) return [];
-
     if (projectName) {
-      return this.safeDirRead(dir)
+      return this.mergeDirNames('knowledge', projectName)
         .filter((f) => f.endsWith('.md'))
-        .map((f) => join(dir, f));
+        .map((f) => this.resolveReadable('knowledge', projectName, f));
     }
 
     const files = [];
-    for (const proj of this.safeDirRead(dir)) {
-      const projDir = join(dir, proj);
-      if (!this.isDirectory(projDir)) continue;
-      for (const f of this.safeDirRead(projDir)) {
-        if (f.endsWith('.md')) files.push(join(projDir, f));
+    for (const proj of this.mergeDirNames('knowledge')) {
+      for (const f of this.mergeDirNames('knowledge', proj)) {
+        if (f.endsWith('.md')) files.push(this.resolveReadable('knowledge', proj, f));
       }
     }
     return files;
@@ -398,36 +424,24 @@ class CortexAPI {
   // ---- embedding similarity -----------------------------------------------
 
   getProjectEmbeddingCentroid(projectName) {
-    const embeddingsDir = join(this.rootDir, 'embeddings');
     const vectors = [];
+    const buckets = [projectName, `branch_notes_${projectName}`, `context_${projectName}`];
 
-    const knowledgeDir = join(embeddingsDir, projectName);
-    if (this.isDirectory(knowledgeDir)) {
-      for (const f of this.safeDirRead(knowledgeDir)) {
-        if (!f.endsWith('.json')) continue;
-        const raw = this.safeFileRead(join(knowledgeDir, f));
-        if (!raw) continue;
-        try {
-          const data = JSON.parse(raw);
-          if (Array.isArray(data.embedding) && data.embedding.length > 0) {
-            vectors.push(data.embedding);
-          }
-        } catch (_) {}
-      }
-    }
-
-    const branchDir = join(embeddingsDir, `branch_notes_${projectName}`);
-    if (this.isDirectory(branchDir)) {
-      for (const f of this.safeDirRead(branchDir)) {
-        if (!f.endsWith('.json')) continue;
-        const raw = this.safeFileRead(join(branchDir, f));
-        if (!raw) continue;
-        try {
-          const data = JSON.parse(raw);
-          if (Array.isArray(data.embedding) && data.embedding.length > 0) {
-            vectors.push(data.embedding);
-          }
-        } catch (_) {}
+    for (const root of this.roots) {
+      for (const bucket of buckets) {
+        const dir = join(root, 'embeddings', bucket);
+        if (!this.isDirectory(dir)) continue;
+        for (const f of this.safeDirRead(dir)) {
+          if (!f.endsWith('.json')) continue;
+          const raw = this.safeFileRead(join(dir, f));
+          if (!raw) continue;
+          try {
+            const data = JSON.parse(raw);
+            if (Array.isArray(data.embedding) && data.embedding.length > 0) {
+              vectors.push(data.embedding);
+            }
+          } catch (_) {}
+        }
       }
     }
 
@@ -525,15 +539,12 @@ class CortexAPI {
 
   listContextFiles(projectName) {
     const results = [];
-    const projects = projectName ? [projectName] : this.safeDirRead(this.contextDir);
+    const projects = projectName ? [projectName] : this.mergeDirNames('context');
 
     for (const proj of projects) {
-      const projDir = join(this.contextDir, proj);
-      if (!this.isDirectory(projDir)) continue;
-
-      for (const file of this.safeDirRead(projDir)) {
+      for (const file of this.mergeDirNames('context', proj)) {
         if (!file.endsWith('.md')) continue;
-        const content = this.safeFileRead(join(projDir, file));
+        const content = this.safeFileRead(this.resolveReadable('context', proj, file));
         const cf = this.parseContextFile(content, file, proj);
         if (cf) results.push(cf);
       }
@@ -567,16 +578,12 @@ class CortexAPI {
   listPipelineContexts() {
     const pipelines = [];
     const seenPipelineIds = new Set();
-    const projects = this.safeDirRead(this.contextDir);
 
-    for (const proj of projects) {
-      const projDir = join(this.contextDir, proj);
-      if (!this.isDirectory(projDir)) continue;
-
-      for (const file of this.safeDirRead(projDir)) {
+    for (const proj of this.mergeDirNames('context')) {
+      for (const file of this.mergeDirNames('context', proj)) {
         if (!file.startsWith('pipeline_') || !file.endsWith('.md')) continue;
 
-        const content = this.safeFileRead(join(projDir, file));
+        const content = this.safeFileRead(this.resolveReadable('context', proj, file));
         if (!content) continue;
 
         const pipelineId = file
@@ -594,17 +601,13 @@ class CortexAPI {
   }
 
   readPipelineContext(pipelineId) {
-    const projects = this.safeDirRead(this.contextDir);
-    for (const proj of projects) {
-      const projDir = join(this.contextDir, proj);
-      if (!this.isDirectory(projDir)) continue;
-
+    for (const proj of this.mergeDirNames('context')) {
       const candidates = [
         `pipeline_${pipelineId}_context.md`,
         `pipeline_${pipelineId}.md`,
       ];
       for (const cand of candidates) {
-        const fp = join(projDir, cand);
+        const fp = this.resolveReadable('context', proj, cand);
         const content = this.safeFileRead(fp);
         if (content) {
           return this.parsePipelineContext(content, pipelineId, proj);
@@ -765,12 +768,9 @@ class CortexAPI {
   }
 
   readPipelineRawContent(pipelineId) {
-    const projects = this.safeDirRead(this.contextDir);
-    for (const proj of projects) {
-      const projDir = join(this.contextDir, proj);
-      if (!this.isDirectory(projDir)) continue;
+    for (const proj of this.mergeDirNames('context')) {
       for (const cand of [`pipeline_${pipelineId}_context.md`, `pipeline_${pipelineId}.md`]) {
-        const content = this.safeFileRead(join(projDir, cand));
+        const content = this.safeFileRead(this.resolveReadable('context', proj, cand));
         if (content) return content;
       }
     }
@@ -957,9 +957,9 @@ function buildProject(api, name) {
 // ---------------------------------------------------------------------------
 
 async function startServer() {
-  // Dynamic imports for ESM-only packages (@apollo/server v4 is ESM)
+  // Dynamic imports for ESM packages (Apollo Server 5 + Express 4 integration)
   const { ApolloServer } = await import('@apollo/server');
-  const { expressMiddleware } = await import('@apollo/server/express4');
+  const { expressMiddleware } = await import('@as-integrations/express4');
   const { ApolloServerPluginLandingPageLocalDefault } = await import(
     '@apollo/server/plugin/landingPage/default'
   );
@@ -980,9 +980,21 @@ async function startServer() {
   const app = express();
   app.use(cors());
 
-  // Serve context-explorer.html at root
+  // Primary UI is explorer/ (Cortex Explorer) on :5180 via `npm run explorer`.
+  // Legacy single-page explorer kept at /legacy only.
   const explorerPath = join(__dirname, 'context-explorer.html');
   app.get('/', (_req, res) => {
+    res.type('html').send(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/><title>Local Cortex GraphQL Hub</title></head>
+<body style="font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;line-height:1.5">
+  <h1>Local Cortex GraphQL Hub</h1>
+  <p>GraphQL endpoint: <a href="/graphql"><code>/graphql</code></a></p>
+  <p>Knowledge Explorer UI: run <code>npm run explorer</code> then open
+    <a href="http://127.0.0.1:5180/">http://127.0.0.1:5180/</a></p>
+  <p><a href="/legacy">Legacy context explorer</a> (single-page HTML)</p>
+</body></html>`);
+  });
+  app.get('/legacy', (_req, res) => {
     res.sendFile(explorerPath);
   });
 
@@ -996,10 +1008,16 @@ async function startServer() {
 
   await new Promise((resolve) => {
     app.listen(PORT, () => {
-      console.log(`\n  Cursor-Cortex GraphQL Server ready`);
+      console.log(`\n  Local Cortex GraphQL Server ready`);
       console.log(`  Endpoint:   http://localhost:${PORT}/graphql`);
-      console.log(`  Explorer:   http://localhost:${PORT}/`);
-      console.log(`  Cortex dir: ${CORTEX_ROOT}\n`);
+      console.log(`  Hub info:   http://localhost:${PORT}/`);
+      console.log(`  Legacy UI:  http://localhost:${PORT}/legacy`);
+      console.log(`  Explorer:   npm run explorer → http://127.0.0.1:5180/`);
+      console.log(`  Write dir:  ${WRITE_ROOT}`);
+      if (existsSync(LEGACY_ROOT) && LEGACY_ROOT !== WRITE_ROOT) {
+        console.log(`  Legacy dir: ${LEGACY_ROOT} (read-only fallback)`);
+      }
+      console.log('');
 
       const projects = api.listProjects();
       const pipelines = api.listPipelineContexts();

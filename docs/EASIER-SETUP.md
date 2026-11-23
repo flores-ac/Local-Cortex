@@ -1,49 +1,44 @@
 # Easier setup
 
-Status: considered, not built.
+Status: **one-command install**; plain `npm install` works (no `--legacy-peer-deps`).
 
-Today a fresh install needs:
+## Install everything (MCP + Explorer UI)
 
 ```bash
-npm install --legacy-peer-deps
+npm run setup
 ```
 
-The public Cursor Cortex README attributes that flag to TensorFlow.js peer
-conflicts between the Universal Sentence Encoder stack and `@tensorflow/tfjs`
-v4. This fork has not yet audited the dependency tree of this checkout, so
-that explanation is inherited, not re-diagnosed.
+Requires Node.js 20+. Runs `npm install` for the MCP server, then installs
+`explorer/` UI dependencies, and prints the MCP config snippet.
 
-## Why it matters
+Equivalent:
 
-Local Cortex is meant for companies, universities, and civilian governments,
-not only for people who already live in npm. `--legacy-peer-deps` is an
-acceptable developer workaround and a poor first step for an institution.
+```bash
+npm install
+npm run explorer:install   # if you skipped setup
+```
 
-## Options to weigh before changing dependencies
+## Why we used to need `--legacy-peer-deps`
 
-1. **Installer wrapper.** A `npm run setup` or small script that runs the
-   known install command, checks Node 18+, and prints the MCP config block
-   with the real path filled in. Smallest change. Does not remove TensorFlow.
-2. **Make embeddings optional.** The server already falls back when the
-   embedding model is unavailable. A default install without
-   `@tensorflow/tfjs-node` and the Universal Sentence Encoder would avoid the
-   peer conflict for people who only need text search. Semantic search would
-   be a second, explicit step.
-3. **Replace the local model.** Swap Universal Sentence Encoder for a
-   dependency that installs cleanly, or call an embedding API. This changes
-   behavior and, for an on-prem institution, may send text off the machine.
-   Do not do it silently.
-4. **Pin and override.** Keep TensorFlow and add an npm `overrides` field so
-   a normal `npm install` works. Only after the tree is audited and tests
-   show embeddings still load.
+`@tensorflow-models/universal-sentence-encoder@1.3.3` (latest) still declares
+peer deps on `@tensorflow/tfjs-core` / `converter` **^3.6.0**. Local Cortex
+runs **tfjs 4.22** (CPU). There is no newer USE release to “upgrade into.”
 
-Do not start with option 3 or 4. Measure the current install and the current
-tool set first, then pick the smallest change that lets a non-developer reach
-a running server.
+Runtime already worked on tfjs 4; npm only refused the tree. We fixed install
+with `package.json` `overrides` that point USE at our tfjs 4 packages.
 
-## Still true until that work lands
+Still open if you want a cleaner long-term fix: replace USE with another
+on-device embedding model (behavior change — do not do silently).
 
-- Node.js 18 or newer.
-- `npm install --legacy-peer-deps`
-- MCP config still points `node` at this repo's `index.js`.
-- Register the server as `local-cortex`. Do not run it beside Cursor Cortex.
+## Run the UI
+
+```bash
+npm run ui
+```
+
+→ http://127.0.0.1:5180/
+
+## After setup
+
+- Register MCP as `local-cortex` pointing `node` at this repo’s `index.js`.
+- Storage: writes `~/.local-cortex`; reads that first, then legacy `~/.cursor-cortex`.

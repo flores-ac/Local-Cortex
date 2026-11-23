@@ -1,4 +1,5 @@
 /node_modules
+/explorer/node_modules
 
 # Personal/machine-specific Cursor MCP config (contains absolute paths)
 .cursor/mcp.json

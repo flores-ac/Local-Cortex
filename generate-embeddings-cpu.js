@@ -7,9 +7,9 @@
 import { generateEmbedding, storeEmbedding } from './embeddings-cpu.js';
 import fs from 'fs/promises';
 import path from 'path';
-import os from 'os';
+import { WRITE_ROOT, getReadRoots } from './lib/storage-roots.js';
 
-const storageRoot = path.join(os.homedir(), '.cursor-cortex');
+const storageRoot = WRITE_ROOT;
 
 async function generateEmbeddingsForProject(projectName) {
   console.log(`\n📁 Processing project: ${projectName}`);

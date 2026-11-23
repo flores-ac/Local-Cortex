@@ -21,7 +21,7 @@ Which Cursor-Cortex MCP tools are modified or added?
 - [ ] Tacit Knowledge (create_tacit_knowledge, read_tacit_knowledge, etc.)
 - [ ] Checklists (create_completion_checklist, update_checklist, etc.)
 - [ ] Timeline Reconstruction (timeline_reconstruction)
-- [ ] Knowledge Archaeology (enhanced_branch_survey, etc.)
+- [ ] Knowledge search (comprehensive_knowledge_search, search_branch_notes)
 - [ ] New MCP tool: [name]
 - [ ] Core infrastructure
 - [ ] Documentation only

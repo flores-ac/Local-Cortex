@@ -11,12 +11,17 @@ import * as tf from '@tensorflow/tfjs';
 import * as use from '@tensorflow-models/universal-sentence-encoder';
 import fs from 'fs/promises';
 import path from 'path';
-import os from 'os';
+import {
+  WRITE_ROOT,
+  LEGACY_ROOT,
+  getReadRoots,
+} from './lib/storage-roots.js';
 
-// Storage paths
+// Writes always under ~/.local-cortex; loads also check legacy embeddings.
 const STORAGE_PATHS = {
-  root: path.join(os.homedir(), '.cursor-cortex'),
-  embeddings: path.join(os.homedir(), '.cursor-cortex', 'embeddings')
+  root: WRITE_ROOT,
+  embeddings: path.join(WRITE_ROOT, 'embeddings'),
+  legacyEmbeddings: path.join(LEGACY_ROOT, 'embeddings'),
 };
 
 let modelInstance = null;
@@ -154,14 +159,17 @@ async function storeEmbedding(projectName, documentName, embedding) {
  * @returns {Promise<Float32Array|null>} The embedding vector or null if not found
  */
 async function loadEmbedding(projectName, documentName) {
-  try {
-    const embeddingFile = path.join(STORAGE_PATHS.embeddings, projectName, `${documentName}.json`);
-    const data = await fs.readFile(embeddingFile, 'utf8');
-    const embeddingData = JSON.parse(data);
-    return new Float32Array(embeddingData.embedding);
-  } catch (error) {
-    return null; // Embedding not found
+  for (const root of getReadRoots()) {
+    try {
+      const embeddingFile = path.join(root, 'embeddings', projectName, `${documentName}.json`);
+      const data = await fs.readFile(embeddingFile, 'utf8');
+      const embeddingData = JSON.parse(data);
+      return new Float32Array(embeddingData.embedding);
+    } catch {
+      /* try next root */
+    }
   }
+  return null;
 }
 
 /**
@@ -177,32 +185,30 @@ async function findSimilarDocuments(queryText, projectName, threshold = 0.3, lim
     // Generate query embedding
     const queryEmbedding = await generateEmbedding(queryText);
     
-    // Load all stored embeddings for the project
-    const embeddingDir = path.join(STORAGE_PATHS.embeddings, projectName);
-    
-    try {
-      await fs.access(embeddingDir);
-    } catch {
-      return []; // No embeddings directory
-    }
-    
-    const embeddingFiles = await fs.readdir(embeddingDir);
+    const seenDocs = new Set();
     const results = [];
-    
-    for (const file of embeddingFiles) {
-      if (!file.endsWith('.json')) continue;
-      
-      const documentName = file.replace('.json', '');
-      const docEmbedding = await loadEmbedding(projectName, documentName);
-      
-      if (docEmbedding) {
+
+    for (const root of getReadRoots()) {
+      const embeddingDir = path.join(root, 'embeddings', projectName);
+      let embeddingFiles;
+      try {
+        embeddingFiles = await fs.readdir(embeddingDir);
+      } catch {
+        continue;
+      }
+
+      for (const file of embeddingFiles) {
+        if (!file.endsWith('.json')) continue;
+        const documentName = file.replace('.json', '');
+        if (seenDocs.has(documentName)) continue;
+        seenDocs.add(documentName);
+
+        const docEmbedding = await loadEmbedding(projectName, documentName);
+        if (!docEmbedding) continue;
+
         const similarity = cosineSimilarity(queryEmbedding, docEmbedding);
-        
         if (similarity >= threshold) {
-          results.push({
-            document: documentName,
-            similarity: similarity
-          });
+          results.push({ document: documentName, similarity });
         }
       }
     }
