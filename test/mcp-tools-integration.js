@@ -13,14 +13,13 @@ const __dirname = path.dirname(__filename);
 // Advertised-name subset used by these source-presence checks (not the full ListTools set)
 const MCP_TOOLS = [
   'update_branch_note',
-  'add_commit_separator', 
+  'add_commit_separator',
   'read_branch_notes',
   'update_context_file',
   'read_project_context',
   'read_branch_context',
   'list_context_files',
   'generate_commit_message',
-  'generate_jira_comment',
   'create_tacit_knowledge',
   'create_completion_checklist',
   'read_checklist',
@@ -30,14 +29,9 @@ const MCP_TOOLS = [
   'archive_branch_note',
   'clear_branch_note',
   'list_all_branch_notes',
-  'enhanced_branch_survey',
-  'construct_project_narrative',
   'timeline_reconstruction',
-  'context_sync_guidance',
-  'analyze_documentation_gaps',
-  'migrate_context_files',
   'request_critical_thinking_space',
-  'check_critical_thinking_status', 
+  'check_critical_thinking_status',
   'add_perspective'
 ];
 

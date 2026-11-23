@@ -14,7 +14,7 @@
 import { generateEmbedding, storeEmbedding, loadEmbedding } from './embeddings-cpu.js';
 import fs from 'fs/promises';
 import path from 'path';
-import os from 'os';
+import { WRITE_ROOT, getReadRoots } from './lib/storage-roots.js';
 
 // Parse command line arguments
 const args = process.argv.slice(2);
@@ -30,23 +30,53 @@ const info = (...args) => {
   console.log(...args);
 };
 
-const storageRoot = path.join(os.homedir(), '.cursor-cortex');
+/** Prefer local docs; also walk legacy ~/.cursor-cortex for content not yet copied. */
+const storageRoot = WRITE_ROOT;
+
+async function uniqueProjects(subdir) {
+  const seen = new Set();
+  const projects = [];
+  for (const root of getReadRoots()) {
+    let names;
+    try {
+      names = await fs.readdir(path.join(root, subdir));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (name === '.DS_Store' || seen.has(name)) continue;
+      seen.add(name);
+      projects.push(name);
+    }
+  }
+  return projects;
+}
+
+async function resolveDocPath(...segments) {
+  for (const root of getReadRoots()) {
+    const p = path.join(root, ...segments);
+    try {
+      await fs.access(p);
+      return p;
+    } catch {
+      /* next */
+    }
+  }
+  return path.join(WRITE_ROOT, ...segments);
+}
 
 async function generateEmbeddingsForTacitKnowledge() {
   info('\n📚 Processing Tacit Knowledge...');
   
-  const knowledgeRoot = path.join(storageRoot, 'knowledge');
   let stats = { total: 0, processed: 0, skipped: 0, errors: 0 };
   
   try {
-    const projects = await fs.readdir(knowledgeRoot);
+    const projects = await uniqueProjects('knowledge');
     log(`   Found ${projects.length} projects: ${projects.join(', ')}`);
     
     for (const project of projects) {
-      if (project === '.DS_Store') continue;
-      
       log(`\n📁 Processing project: ${project}`);
-      const projectDir = path.join(knowledgeRoot, project);
+      const projectDir = await resolveDocPath('knowledge', project);
       
       try {
         const files = await fs.readdir(projectDir);
@@ -117,18 +147,15 @@ async function generateEmbeddingsForTacitKnowledge() {
 async function generateEmbeddingsForBranchNotes() {
   info('\n🌿 Processing Branch Notes...');
   
-  const branchNotesRoot = path.join(storageRoot, 'branch_notes');
   let stats = { total: 0, processed: 0, skipped: 0, errors: 0 };
   
   try {
-    const projects = await fs.readdir(branchNotesRoot);
+    const projects = await uniqueProjects('branch_notes');
     log(`   Found ${projects.length} projects: ${projects.join(', ')}`);
     
     for (const project of projects) {
-      if (project === '.DS_Store') continue;
-      
       log(`\n📁 Processing project: ${project}`);
-      const projectDir = path.join(branchNotesRoot, project);
+      const projectDir = await resolveDocPath('branch_notes', project);
       
       try {
         const files = await fs.readdir(projectDir);
@@ -223,18 +250,15 @@ async function generateEmbeddingsForBranchNotes() {
 async function generateEmbeddingsForContextFiles() {
   info('\n📋 Processing Context Files...');
   
-  const contextRoot = path.join(storageRoot, 'context');
   let stats = { total: 0, processed: 0, skipped: 0, errors: 0 };
   
   try {
-    const projects = await fs.readdir(contextRoot);
+    const projects = await uniqueProjects('context');
     log(`   Found ${projects.length} projects: ${projects.join(', ')}`);
     
     for (const project of projects) {
-      if (project === '.DS_Store') continue;
-      
       log(`\n📁 Processing project: ${project}`);
-      const projectDir = path.join(contextRoot, project);
+      const projectDir = await resolveDocPath('context', project);
       
       try {
         const files = await fs.readdir(projectDir);

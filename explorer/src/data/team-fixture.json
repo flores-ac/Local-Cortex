@@ -1,0 +1,2538 @@
+{
+  "projects": [
+    {
+      "name": "cortex-pitch",
+      "description": "Team shared memory for the pitch workspace (demo mock)",
+      "stats": {
+        "totalBranches": 39,
+        "totalBranchEntries": 64
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-10 18:02:00",
+              "content": "Team: locked raise narrative for partner share"
+            },
+            {
+              "timestamp": "2026-07-01 09:15:00",
+              "content": "Team: deck v3 freeze for Magma intro"
+            },
+            {
+              "timestamp": "2026-07-12 21:00:00",
+              "content": "Team: Attach auth mock ships on feat/attach-auth-mock"
+            },
+            {
+              "timestamp": "2026-07-13 00:05:00",
+              "content": "Team: hydrate fixture from real Cortex projects \u2014 fewer fake hubs"
+            },
+            {
+              "timestamp": "2026-07-13 02:40:00",
+              "content": "Team: second hydrate pass \u2014 more teammate branches on pitch"
+            },
+            {
+              "timestamp": "2026-07-13 03:00:00",
+              "content": "Ana: Platform attach should feel dense on cortex-pitch hub"
+            }
+          ]
+        },
+        {
+          "name": "feat/importer-spike",
+          "entries": [
+            {
+              "timestamp": "2026-06-12 14:20:00",
+              "content": "Ana: spike Google Drive \u2192 graph extraction on local Qwen"
+            },
+            {
+              "timestamp": "2026-06-13 09:11:00",
+              "content": "Ana: mapper maps headings to tacit diamonds"
+            },
+            {
+              "timestamp": "2026-06-20 16:40:00",
+              "content": "Ana: Notion connector stub returns page tree"
+            }
+          ]
+        },
+        {
+          "name": "feat/governance-scopes",
+          "entries": [
+            {
+              "timestamp": "2026-06-11 16:44:00",
+              "content": "Luis: team \u2192 company promotion draft"
+            },
+            {
+              "timestamp": "2026-06-22 11:02:00",
+              "content": "Luis: deny-by-default for industry pack export"
+            }
+          ]
+        },
+        {
+          "name": "docs/partner-onboarding",
+          "entries": [
+            {
+              "timestamp": "2026-06-14 11:05:00",
+              "content": "Sofia: design-partner runbook v0"
+            },
+            {
+              "timestamp": "2026-06-28 13:30:00",
+              "content": "Sofia: week-1 checklist for factory pilots"
+            }
+          ]
+        },
+        {
+          "name": "chore/ci-explorer",
+          "entries": [
+            {
+              "timestamp": "2026-06-09 08:30:00",
+              "content": "DevOps: smoke-test GraphQL hub in CI"
+            }
+          ]
+        },
+        {
+          "name": "feat/mcp-scope-all",
+          "entries": [
+            {
+              "timestamp": "2026-07-02 10:18:00",
+              "content": "Kai: prototype scope=local|online|all on read tools"
+            },
+            {
+              "timestamp": "2026-07-03 15:05:00",
+              "content": "Kai: merge results tag origin local|online|both"
+            }
+          ]
+        },
+        {
+          "name": "feat/bridge-origin-glow",
+          "entries": [
+            {
+              "timestamp": "2026-07-05 12:44:00",
+              "content": "Mei: teal glow for online-origin MCP reads"
+            }
+          ]
+        },
+        {
+          "name": "research/competitor-mem0",
+          "entries": [
+            {
+              "timestamp": "2026-06-18 17:20:00",
+              "content": "Diego: Mem0 vs C\u00f3rtex positioning notes"
+            }
+          ]
+        },
+        {
+          "name": "feat/pricing-packs",
+          "entries": [
+            {
+              "timestamp": "2026-06-25 14:10:00",
+              "content": "Sofia: Starter vs Growth seat math for LATAM"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/explorer-cold-load",
+          "entries": [
+            {
+              "timestamp": "2026-07-08 08:55:00",
+              "content": "DevOps: raise GraphQL first-query timeout for demos"
+            }
+          ]
+        },
+        {
+          "name": "docs/bilingual-gtm",
+          "entries": [
+            {
+              "timestamp": "2026-06-30 19:00:00",
+              "content": "Sofia: EN/ES evergreen post outline \u2014 local+online query"
+            }
+          ]
+        },
+        {
+          "name": "feat/hosted-mb-meter",
+          "entries": [
+            {
+              "timestamp": "2026-07-12 18:10:00",
+              "content": "Kai: Context Center online = seat + pay-per-MB hosted graph"
+            },
+            {
+              "timestamp": "2026-07-12 19:02:00",
+              "content": "Kai: local on-disk memory stays uncapped \u2014 no MB meter"
+            },
+            {
+              "timestamp": "2026-07-12 21:30:00",
+              "content": "Kai: invoice line = MB at cost; seat is software margin"
+            }
+          ]
+        },
+        {
+          "name": "feat/rbac-team-attach",
+          "entries": [
+            {
+              "timestamp": "2026-07-12 16:40:00",
+              "content": "Luis: Attach needs membership + viewer/member/admin roles"
+            }
+          ]
+        },
+        {
+          "name": "feat/attach-auth-mock",
+          "entries": [
+            {
+              "timestamp": "2026-07-12 20:10:00",
+              "content": "Mei: mock cloud login before Attach \u2014 fail closed"
+            },
+            {
+              "timestamp": "2026-07-12 20:40:00",
+              "content": "Mei: teamId filters fixture allowlist"
+            }
+          ]
+        },
+        {
+          "name": "feat/explorer-ui-improvements",
+          "entries": [
+            {
+              "timestamp": "2026-07-11 15:00:00",
+              "content": "Kai: lazy inject \u2014 never remount on Attach"
+            },
+            {
+              "timestamp": "2026-07-11 18:20:00",
+              "content": "Kai: BFS skip hidden nodes at Compact depth"
+            }
+          ]
+        },
+        {
+          "name": "feat/cortex-launcher",
+          "entries": [
+            {
+              "timestamp": "2026-07-08 11:00:00",
+              "content": "Luis: one-command stack boot for demos"
+            }
+          ]
+        },
+        {
+          "name": "demo/explorer-demo",
+          "entries": [
+            {
+              "timestamp": "2026-07-05 09:30:00",
+              "content": "Ana: consolidated explorer-demo replaces dual UIs"
+            },
+            {
+              "timestamp": "2026-07-09 14:00:00",
+              "content": "Ana: Coming soon sheet for GitHub/GitLab/import"
+            }
+          ]
+        },
+        {
+          "name": "jarvis",
+          "entries": [
+            {
+              "timestamp": "2026-06-25 08:00:00",
+              "content": "Sofia: Sunday ritual launcher narrative"
+            },
+            {
+              "timestamp": "2026-07-01 19:10:00",
+              "content": "Sofia: TTS voice sampler checklist"
+            }
+          ]
+        },
+        {
+          "name": "pitch/business-plan",
+          "entries": [
+            {
+              "timestamp": "2026-04-21 02:00:00",
+              "content": "Team: BP \u00a74\u2013\u00a78 pricing freeze for data room"
+            },
+            {
+              "timestamp": "2026-07-12 19:50:00",
+              "content": "Kai: seat margin + MB at cost \u2014 never storage markup"
+            }
+          ]
+        },
+        {
+          "name": "feat/scope-local-online-all",
+          "entries": [
+            {
+              "timestamp": "2026-07-10 10:00:00",
+              "content": "Mei: MCP reads scope=local|online|all \u2014 no dual endpoints"
+            },
+            {
+              "timestamp": "2026-07-10 16:45:00",
+              "content": "Mei: origin tags on merged search hits"
+            }
+          ]
+        },
+        {
+          "name": "docs/advisor-deck-v2",
+          "entries": [
+            {
+              "timestamp": "2026-07-03 12:20:00",
+              "content": "Sofia: Product slide GIF path for advisor deck"
+            }
+          ]
+        },
+        {
+          "name": "research/glean-contrast",
+          "entries": [
+            {
+              "timestamp": "2026-06-18 17:00:00",
+              "content": "Luis: Glean retrieves finished docs \u2014 we author+promote"
+            }
+          ]
+        },
+        {
+          "name": "feat/demo-bridge-glow",
+          "entries": [
+            {
+              "timestamp": "2026-07-07 13:15:00",
+              "content": "Ana: POST CallTool \u2192 live glow without second MCP"
+            }
+          ]
+        },
+        {
+          "name": "chore/marp-no-stdin",
+          "entries": [
+            {
+              "timestamp": "2026-04-20 11:00:00",
+              "content": "DevOps: Marp --no-stdin so CI runners do not hang"
+            }
+          ]
+        },
+        {
+          "name": "feat/safe-mx-mfn",
+          "entries": [
+            {
+              "timestamp": "2026-04-21 01:30:00",
+              "content": "Legal review stub: SAFE-MX + MFN one-cap rule"
+            }
+          ]
+        },
+        {
+          "name": "feat/jarvis-tts-sampler",
+          "entries": [
+            {
+              "timestamp": "2026-07-02 18:00:00",
+              "content": "Sofia: voice sampler script for demo narration"
+            },
+            {
+              "timestamp": "2026-07-04 09:20:00",
+              "content": "Sofia: prefer short clips \u2014 no long TTS in live deck"
+            }
+          ]
+        },
+        {
+          "name": "feat/knowledge-explorer-live",
+          "entries": [
+            {
+              "timestamp": "2026-04-18 20:00:00",
+              "content": "Ana: live glow via demo-bridge SSE"
+            },
+            {
+              "timestamp": "2026-04-19 22:10:00",
+              "content": "Kai: project activity color ramp continuous"
+            }
+          ]
+        },
+        {
+          "name": "demo/thin-assistant",
+          "entries": [
+            {
+              "timestamp": "2026-04-19 11:00:00",
+              "content": "Mei: thin assistant tool_use fallback when 7b fails"
+            },
+            {
+              "timestamp": "2026-04-20 16:40:00",
+              "content": "Mei: planner-first pipeline sketch"
+            }
+          ]
+        },
+        {
+          "name": "feat/advisor-deck-gif",
+          "entries": [
+            {
+              "timestamp": "2026-07-05 14:00:00",
+              "content": "Luis: Product hero GIF from screen capture"
+            },
+            {
+              "timestamp": "2026-07-06 10:30:00",
+              "content": "Luis: poster PNG fallback if PPTX rasterizes badly"
+            }
+          ]
+        },
+        {
+          "name": "docs/zillow-first-person",
+          "entries": [
+            {
+              "timestamp": "2026-04-21 00:30:00",
+              "content": "Team: first-person only \u2014 no Zillow logo / adoption claims"
+            }
+          ]
+        },
+        {
+          "name": "feat/foda-slide",
+          "entries": [
+            {
+              "timestamp": "2026-04-21 02:20:00",
+              "content": "Sofia: bilingual FODA 2x2 for LATAM investors"
+            }
+          ]
+        },
+        {
+          "name": "research/mem0-letta",
+          "entries": [
+            {
+              "timestamp": "2026-06-15 13:00:00",
+              "content": "Luis: Mem0/Letta are agent memory \u2014 not scope-promotable graphs"
+            },
+            {
+              "timestamp": "2026-06-16 09:45:00",
+              "content": "Luis: pricing table comps for Business slide"
+            }
+          ]
+        },
+        {
+          "name": "feat/importer-customer-llm",
+          "entries": [
+            {
+              "timestamp": "2026-04-21 01:10:00",
+              "content": "Mei: importer always on customer LLM \u2014 structural data dignity"
+            }
+          ]
+        },
+        {
+          "name": "chore/package-lock-pitch",
+          "entries": [
+            {
+              "timestamp": "2026-07-12 12:00:00",
+              "content": "DevOps: pitch npm lockfile sync"
+            }
+          ]
+        },
+        {
+          "name": "feat/multi-perspective-moat",
+          "entries": [
+            {
+              "timestamp": "2026-04-21 03:20:00",
+              "content": "Ana: 4th moat \u2014 truth = perspectives joined"
+            },
+            {
+              "timestamp": "2026-04-21 03:40:00",
+              "content": "Ana: Six Hats + synthesis already ship in cursor-cortex"
+            }
+          ]
+        },
+        {
+          "name": "docs/cortex-gov-year3",
+          "entries": [
+            {
+              "timestamp": "2026-04-21 03:00:00",
+              "content": "Team: Gov gated on $250K ARR + Series A \u2014 never seed"
+            }
+          ]
+        },
+        {
+          "name": "feat/attach-compare-strip",
+          "entries": [
+            {
+              "timestamp": "2026-07-10 17:00:00",
+              "content": "Kai: local vs online compare pills after Attach"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/load-progress-paint",
+          "entries": [
+            {
+              "timestamp": "2026-07-11 21:00:00",
+              "content": "Mei: waitUntilGraphPainted before hiding progress bar"
+            }
+          ]
+        },
+        {
+          "name": "feat/team-fixture-hydrate",
+          "entries": [
+            {
+              "timestamp": "2026-07-13 02:20:00",
+              "content": "Team: denser fixture from real Cortex project names"
+            },
+            {
+              "timestamp": "2026-07-13 02:35:00",
+              "content": "Team: allowlists prefer overlap over fictional hubs"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Team ADR \u2014 dual-store MCP scope=all",
+          "project": "cortex-pitch",
+          "tags": [
+            "architecture",
+            "mcp",
+            "team"
+          ],
+          "dateCreated": "2026-06-12"
+        },
+        {
+          "title": "Partner FAQ \u2014 local vs team memory",
+          "project": "cortex-pitch",
+          "tags": [
+            "gtm",
+            "demo"
+          ],
+          "dateCreated": "2026-06-14"
+        },
+        {
+          "title": "Importer moat \u2014 customer LLM never ships corpus",
+          "project": "cortex-pitch",
+          "tags": [
+            "security",
+            "importer"
+          ],
+          "dateCreated": "2026-06-21"
+        },
+        {
+          "title": "Design partner scorecard \u2014 factory #1",
+          "project": "cortex-pitch",
+          "tags": [
+            "gtm",
+            "partners"
+          ],
+          "dateCreated": "2026-07-01"
+        },
+        {
+          "title": "Glow UX \u2014 origin-aware read vs write",
+          "project": "cortex-pitch",
+          "tags": [
+            "ux",
+            "explorer"
+          ],
+          "dateCreated": "2026-07-05"
+        },
+        {
+          "title": "Attach fail-closed \u2014 unsigned never injects online",
+          "project": "cortex-pitch",
+          "tags": [
+            "auth",
+            "product"
+          ],
+          "dateCreated": "2026-07-12"
+        },
+        {
+          "title": "Team fixture should hydrate overlap, not spam new hubs",
+          "project": "cortex-pitch",
+          "tags": [
+            "demo",
+            "ux"
+          ],
+          "dateCreated": "2026-07-13"
+        },
+        {
+          "title": "Context Center = local app + optional cloud login",
+          "project": "cortex-pitch",
+          "tags": [
+            "pricing",
+            "product"
+          ],
+          "dateCreated": "2026-07-13"
+        },
+        {
+          "title": "Quer\u00e9taro HQ is a structural moat \u2014 not a caveat",
+          "project": "cortex-pitch",
+          "tags": [
+            "gtm"
+          ],
+          "dateCreated": "2026-04-21"
+        },
+        {
+          "title": "Demo Attach must fail closed without session",
+          "project": "cortex-pitch",
+          "tags": [
+            "auth",
+            "demo"
+          ],
+          "dateCreated": "2026-07-12"
+        },
+        {
+          "title": "FODA collapses first if investor wants a shorter deck",
+          "project": "cortex-pitch",
+          "tags": [
+            "pitch"
+          ],
+          "dateCreated": "2026-04-21"
+        },
+        {
+          "title": "Chiapas Visi\u00f3n 2032 \u2260 C\u00f3rtex Gov product definition",
+          "project": "cortex-pitch",
+          "tags": [
+            "comms"
+          ],
+          "dateCreated": "2026-04-21"
+        },
+        {
+          "title": "Marp --no-stdin prevents CI hang on deck build",
+          "project": "cortex-pitch",
+          "tags": [
+            "tooling"
+          ],
+          "dateCreated": "2026-04-20"
+        },
+        {
+          "title": "Local tokens uncapped \u2014 hosted MB is passthrough only",
+          "project": "cortex-pitch",
+          "tags": [
+            "pricing"
+          ],
+          "dateCreated": "2026-07-13"
+        }
+      ],
+      "relatedProjects": [
+        "Homebridge",
+        "ZEXP",
+        "acme-payments",
+        "clip-databricks-dashboards",
+        "clip-databricks-workflows",
+        "consolidated-data",
+        "cursor-cortex",
+        "cursor-cortex-ga",
+        "incognita-ops",
+        "matched-transactions",
+        "norte-design-system",
+        "pilot-factory-a",
+        "polaris-identity-api",
+        "sea-map",
+        "unified-transaction-matching",
+        "zillow-web"
+      ]
+    },
+    {
+      "name": "acme-payments",
+      "description": "Teammate project \u2014 online only in this mock [demo-fiction \u2014 prefer real projects for hydrate]",
+      "stats": {
+        "totalBranches": 5,
+        "totalBranchEntries": 12
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-08 10:00:00",
+              "content": "Ledger reconciliation notes"
+            }
+          ]
+        },
+        {
+          "name": "feat/fx-buffer",
+          "entries": [
+            {
+              "timestamp": "2026-06-13 15:22:00",
+              "content": "FX contingency buffer for MXN runway"
+            },
+            {
+              "timestamp": "2026-07-02 11:00:00",
+              "content": "Tighten buffer to current FX band before send"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/webhook-retry",
+          "entries": [
+            {
+              "timestamp": "2026-06-14 19:40:00",
+              "content": "Retry storm on Stripe webhooks"
+            }
+          ]
+        },
+        {
+          "name": "feat/spei-settlement",
+          "entries": [
+            {
+              "timestamp": "2026-06-27 09:40:00",
+              "content": "SPEI settlement window notes for MX merchants"
+            }
+          ]
+        },
+        {
+          "name": "chore/pci-checklist",
+          "entries": [
+            {
+              "timestamp": "2026-07-06 16:12:00",
+              "content": "PCI SAQ-A self-check for demo env"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Payments runbook \u2014 retry budgets",
+          "project": "acme-payments",
+          "tags": [
+            "ops"
+          ],
+          "dateCreated": "2026-06-14"
+        },
+        {
+          "title": "SPEI cutover playbook",
+          "project": "acme-payments",
+          "tags": [
+            "payments",
+            "mx"
+          ],
+          "dateCreated": "2026-06-27"
+        }
+      ],
+      "relatedProjects": [
+        "cortex-pitch",
+        "pilot-factory-a"
+      ]
+    },
+    {
+      "name": "incognita-ops",
+      "description": "Company ops memory \u2014 online only [demo-fiction \u2014 prefer real projects for hydrate]",
+      "stats": {
+        "totalBranches": 4,
+        "totalBranchEntries": 9
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-07 12:00:00",
+              "content": "SAS formation checklist"
+            }
+          ]
+        },
+        {
+          "name": "legal/safe-mx",
+          "entries": [
+            {
+              "timestamp": "2026-06-11 17:18:00",
+              "content": "Counsel notes on MFN clause"
+            },
+            {
+              "timestamp": "2026-07-04 10:30:00",
+              "content": "One-cap-per-round hygiene for angels"
+            }
+          ]
+        },
+        {
+          "name": "finance/runway-model",
+          "entries": [
+            {
+              "timestamp": "2026-06-19 14:00:00",
+              "content": "24-mo burn at ~20 MXN/USD"
+            }
+          ]
+        },
+        {
+          "name": "hr/hiring-latam",
+          "entries": [
+            {
+              "timestamp": "2026-07-07 12:20:00",
+              "content": "Sr full-stack Quer\u00e9taro offer band"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Entity path SAS \u2192 SAPI",
+          "project": "incognita-ops",
+          "tags": [
+            "legal"
+          ],
+          "dateCreated": "2026-06-11"
+        },
+        {
+          "title": "Dilution hygiene \u2014 MFN + no board at seed",
+          "project": "incognita-ops",
+          "tags": [
+            "fundraising"
+          ],
+          "dateCreated": "2026-07-04"
+        }
+      ],
+      "relatedProjects": [
+        "cortex-pitch",
+        "cursor-cortex-ga"
+      ]
+    },
+    {
+      "name": "norte-design-system",
+      "description": "Shared UI kit for Explorer + Context Center surfaces \u2014 online only [demo-fiction \u2014 prefer real projects for hydrate]",
+      "stats": {
+        "totalBranches": 4,
+        "totalBranchEntries": 8
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-15 10:00:00",
+              "content": "Token pass: rose local / teal team"
+            }
+          ]
+        },
+        {
+          "name": "feat/graph-legend",
+          "entries": [
+            {
+              "timestamp": "2026-06-29 15:45:00",
+              "content": "Legend tokens for local vs online branch dots"
+            }
+          ]
+        },
+        {
+          "name": "feat/coming-soon-sheet",
+          "entries": [
+            {
+              "timestamp": "2026-07-09 11:10:00",
+              "content": "Funded-gate dialog pattern for connectors"
+            }
+          ]
+        },
+        {
+          "name": "chore/a11y-focus",
+          "entries": [
+            {
+              "timestamp": "2026-07-10 09:00:00",
+              "content": "Focus rings for Attach to team control"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Visual language \u2014 provenance without clutter",
+          "project": "norte-design-system",
+          "tags": [
+            "design"
+          ],
+          "dateCreated": "2026-06-29"
+        }
+      ],
+      "relatedProjects": [
+        "cortex-pitch",
+        "cursor-cortex-ga"
+      ]
+    },
+    {
+      "name": "pilot-factory-a",
+      "description": "Design-partner software factory \u2014 their Cortex mirror (online) [demo-fiction \u2014 prefer real projects for hydrate]",
+      "stats": {
+        "totalBranches": 4,
+        "totalBranchEntries": 10
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-16 08:30:00",
+              "content": "Partner kickoff \u2014 memory per delivery pod"
+            }
+          ]
+        },
+        {
+          "name": "feat/pod-alpha-onboarding",
+          "entries": [
+            {
+              "timestamp": "2026-06-24 13:15:00",
+              "content": "Pod Alpha: import Confluence runbooks"
+            },
+            {
+              "timestamp": "2026-07-01 16:50:00",
+              "content": "Pod Alpha: first dual-scope search win"
+            }
+          ]
+        },
+        {
+          "name": "feat/pod-beta-gitlab",
+          "entries": [
+            {
+              "timestamp": "2026-07-06 14:22:00",
+              "content": "Pod Beta: GitLab ADR crawl wishlist"
+            }
+          ]
+        },
+        {
+          "name": "retro/week-3",
+          "entries": [
+            {
+              "timestamp": "2026-07-11 17:00:00",
+              "content": "Agents found branches juniors never opened"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Factory win \u2014 cross-pod context without Slack dig",
+          "project": "pilot-factory-a",
+          "tags": [
+            "case-study",
+            "partner"
+          ],
+          "dateCreated": "2026-07-11"
+        },
+        {
+          "title": "Partner constraint \u2014 air-gapped importer path",
+          "project": "pilot-factory-a",
+          "tags": [
+            "security",
+            "partner"
+          ],
+          "dateCreated": "2026-06-24"
+        }
+      ],
+      "relatedProjects": [
+        "cortex-pitch",
+        "acme-payments"
+      ]
+    },
+    {
+      "name": "cursor-cortex-ga",
+      "description": "Engine GA relaunch workstream \u2014 team notes online",
+      "stats": {
+        "totalBranches": 5,
+        "totalBranchEntries": 11
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-17 11:00:00",
+              "content": "GA checklist: registry publish + docs"
+            }
+          ]
+        },
+        {
+          "name": "feat/ppl-readme",
+          "entries": [
+            {
+              "timestamp": "2026-06-23 09:30:00",
+              "content": "PPL framing \u2014 source-available not OSI OSS"
+            }
+          ]
+        },
+        {
+          "name": "feat/npm-prepare",
+          "entries": [
+            {
+              "timestamp": "2026-07-03 18:00:00",
+              "content": "Package name + install from git until GA"
+            }
+          ]
+        },
+        {
+          "name": "docs/any-client",
+          "entries": [
+            {
+              "timestamp": "2026-07-08 12:40:00",
+              "content": "Any-client messaging: Cursor + Claude + thin assistant"
+            }
+          ]
+        },
+        {
+          "name": "chore/demo-bridge-notify",
+          "entries": [
+            {
+              "timestamp": "2026-07-09 15:25:00",
+              "content": "Forward documentName/searchTerm for tacit diamond glow"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "GA launch day runbook",
+          "project": "cursor-cortex-ga",
+          "tags": [
+            "launch"
+          ],
+          "dateCreated": "2026-07-03"
+        },
+        {
+          "title": "Two-product split \u2014 engine vs Explorer",
+          "project": "cursor-cortex-ga",
+          "tags": [
+            "licensing",
+            "architecture"
+          ],
+          "dateCreated": "2026-06-15"
+        }
+      ],
+      "relatedProjects": [
+        "cortex-pitch",
+        "incognita-ops",
+        "norte-design-system"
+      ]
+    },
+    {
+      "name": "cursor-cortex",
+      "description": "Team mirror of engine repo \u2014 online notes colleagues added",
+      "stats": {
+        "totalBranches": 19,
+        "totalBranchEntries": 23
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-07-10 10:00:00",
+              "content": "Team: PPL vs package.json MIT reconcile checklist"
+            }
+          ]
+        },
+        {
+          "name": "docs/add-context-sharing-tools-to-readme",
+          "entries": [
+            {
+              "timestamp": "2026-05-02 14:00:00",
+              "content": "Ana: document multi-client MCP attach"
+            }
+          ]
+        },
+        {
+          "name": "feat/dual-store-scope",
+          "entries": [
+            {
+              "timestamp": "2026-07-11 11:20:00",
+              "content": "Mei: scope=local|online|all on read tools"
+            },
+            {
+              "timestamp": "2026-07-12 09:15:00",
+              "content": "Mei: origin tags on merged search hits"
+            }
+          ]
+        },
+        {
+          "name": "chore/demo-bridge-notify",
+          "entries": [
+            {
+              "timestamp": "2026-07-09 15:25:00",
+              "content": "Forward documentName for tacit diamond glow"
+            }
+          ]
+        },
+        {
+          "name": "feature/graphql-knowledge-api",
+          "entries": [
+            {
+              "timestamp": "2026-03-12 10:00:00",
+              "content": "Mei: GraphQL hub reads ~/.cursor-cortex for Explorer"
+            },
+            {
+              "timestamp": "2026-05-02 15:30:00",
+              "content": "Mei: similarity edges for relatedProjects"
+            }
+          ]
+        },
+        {
+          "name": "feature/enhanced-critical-thinking",
+          "entries": [
+            {
+              "timestamp": "2026-02-18 09:00:00",
+              "content": "Luis: Six Hats space + synthesis step tools"
+            }
+          ]
+        },
+        {
+          "name": "feature/smart-hybrid-context",
+          "entries": [
+            {
+              "timestamp": "2025-11-04 14:00:00",
+              "content": "Ana: hybrid semantic + keyword retrieval notes"
+            }
+          ]
+        },
+        {
+          "name": "feature/timeline-optimization",
+          "entries": [
+            {
+              "timestamp": "2026-01-22 11:20:00",
+              "content": "Kai: timeline_reconstruction preload for Jarvis"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/mcp-tfjs-hang-pure-js",
+          "entries": [
+            {
+              "timestamp": "2026-07-12 22:00:00",
+              "content": "Oncall: pure tfjs \u2014 kill stdout race on MCP boot"
+            }
+          ]
+        },
+        {
+          "name": "feature/context-sharing-protocol",
+          "entries": [
+            {
+              "timestamp": "2025-09-10 16:00:00",
+              "content": "Sofia: multi-client attach protocol draft"
+            }
+          ]
+        },
+        {
+          "name": "docs/add-embedding-generation-instructions",
+          "entries": [
+            {
+              "timestamp": "2025-08-01 12:00:00",
+              "content": "Team: generate_embeddings README gap closed"
+            }
+          ]
+        },
+        {
+          "name": "feature/documentation-gap-analysis",
+          "entries": [
+            {
+              "timestamp": "2025-10-12 11:00:00",
+              "content": "Ana: gap analysis tool phase 2.3 notes"
+            },
+            {
+              "timestamp": "2025-10-14 16:00:00",
+              "content": "Ana: prioritize entry points before deep files"
+            }
+          ]
+        },
+        {
+          "name": "feature/split-tacit-knowledge-tools",
+          "entries": [
+            {
+              "timestamp": "2025-09-20 10:00:00",
+              "content": "Luis: split create/read tacit \u2014 paused for refocus"
+            }
+          ]
+        },
+        {
+          "name": "feature/systematic-7-module-refactoring",
+          "entries": [
+            {
+              "timestamp": "2025-08-15 14:00:00",
+              "content": "Mei: 7-module architecture map"
+            }
+          ]
+        },
+        {
+          "name": "feature/graphql-mcp-tools",
+          "entries": [
+            {
+              "timestamp": "2026-01-08 09:30:00",
+              "content": "Kai: graphql_knowledge_query MCP wrapper"
+            }
+          ]
+        },
+        {
+          "name": "feature/dedicated-context-reading-tools",
+          "entries": [
+            {
+              "timestamp": "2025-07-22 13:00:00",
+              "content": "Sofia: dedicated read tools vs generic search"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/semantic-search-embeddings-loading",
+          "entries": [
+            {
+              "timestamp": "2025-06-18 19:00:00",
+              "content": "Oncall: embeddings load hang \u2014 lazy init"
+            }
+          ]
+        },
+        {
+          "name": "docs/update-changelog-semantic-search",
+          "entries": [
+            {
+              "timestamp": "2025-07-01 11:00:00",
+              "content": "Team: changelog for semantic search GA path"
+            }
+          ]
+        },
+        {
+          "name": "stage",
+          "entries": [
+            {
+              "timestamp": "2026-07-01 10:00:00",
+              "content": "Team: stage synthesis engine smoke"
+            },
+            {
+              "timestamp": "2026-07-08 15:00:00",
+              "content": "Team: stage ready for attach-auth demo"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Engine stays PPL \u2014 Explorer is separate product",
+          "project": "cursor-cortex",
+          "tags": [
+            "licensing"
+          ],
+          "dateCreated": "2026-06-15"
+        },
+        {
+          "title": "GraphQL hub reads ~/.cursor-cortex \u2014 team root TBD",
+          "project": "cursor-cortex",
+          "tags": [
+            "architecture"
+          ],
+          "dateCreated": "2026-07-11"
+        },
+        {
+          "title": "scope=local|online|all on read tools \u2014 not twin endpoints",
+          "project": "cursor-cortex",
+          "tags": [
+            "architecture"
+          ],
+          "dateCreated": "2026-07-11"
+        },
+        {
+          "title": "console.log on MCP stdout breaks JSON-RPC",
+          "project": "cursor-cortex",
+          "tags": [
+            "debugging"
+          ],
+          "dateCreated": "2025-06-01"
+        },
+        {
+          "title": "PPL vs package.json MIT \u2014 reconcile before public npm",
+          "project": "cursor-cortex",
+          "tags": [
+            "licensing"
+          ],
+          "dateCreated": "2026-06-15"
+        },
+        {
+          "title": "Embeddings must lazy-load or MCP boot hangs",
+          "project": "cursor-cortex",
+          "tags": [
+            "perf"
+          ],
+          "dateCreated": "2025-06-18"
+        },
+        {
+          "title": "GraphQL hub port 4000 is not the Explorer UI",
+          "project": "cursor-cortex",
+          "tags": [
+            "ops"
+          ],
+          "dateCreated": "2026-04-19"
+        }
+      ],
+      "relatedProjects": [
+        "cortex-pitch",
+        "cursor-cortex-ga",
+        "clip-databricks-workflows"
+      ]
+    },
+    {
+      "name": "clip-databricks-workflows",
+      "description": "CLIP Databricks workflows \u2014 teammate branch memory online",
+      "stats": {
+        "totalBranches": 18,
+        "totalBranchEntries": 23
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-01 09:00:00",
+              "content": "Team: weekly workflow health board"
+            }
+          ]
+        },
+        {
+          "name": "CLIP-1435",
+          "entries": [
+            {
+              "timestamp": "2026-04-18 16:30:00",
+              "content": "Diego: job retry policy for CLIP-1435"
+            }
+          ]
+        },
+        {
+          "name": "CLIP-1525",
+          "entries": [
+            {
+              "timestamp": "2026-05-09 11:10:00",
+              "content": "Sofia: dashboard SLA notes"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-296",
+          "entries": [
+            {
+              "timestamp": "2026-03-22 13:00:00",
+              "content": "Luis: CDM-296 edge cases"
+            },
+            {
+              "timestamp": "2026-03-24 17:40:00",
+              "content": "Luis: backfill window confirmed"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-312",
+          "entries": [
+            {
+              "timestamp": "2026-04-02 10:20:00",
+              "content": "Ana: schema drift watch"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1610",
+          "entries": [
+            {
+              "timestamp": "2026-05-14 10:00:00",
+              "content": "Diego: FP/FN miss-reason classification"
+            },
+            {
+              "timestamp": "2026-05-16 17:40:00",
+              "content": "Diego: named-anon interaction with CLIP-1525"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1611",
+          "entries": [
+            {
+              "timestamp": "2026-05-20 09:00:00",
+              "content": "Sofia: precision/recall OKR metrics deployed local"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1614",
+          "entries": [
+            {
+              "timestamp": "2026-06-02 13:00:00",
+              "content": "Luis: ICE threshold extension notes"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1531",
+          "entries": [
+            {
+              "timestamp": "2026-04-08 11:00:00",
+              "content": "Ana: ITRC legacy reference removal impact"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1560",
+          "entries": [
+            {
+              "timestamp": "2026-03-30 15:00:00",
+              "content": "Team: OKR pipeline health check signed off"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-116",
+          "entries": [
+            {
+              "timestamp": "2026-02-10 10:00:00",
+              "content": "Mei: match-rate health three-pillar strategy"
+            }
+          ]
+        },
+        {
+          "name": "pipeline/device-graph",
+          "entries": [
+            {
+              "timestamp": "2025-12-01 09:00:00",
+              "content": "Diego: device-graph mayfly consolidation handoff"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1536",
+          "entries": [
+            {
+              "timestamp": "2026-04-15 10:00:00",
+              "content": "Sofia: Phase 2 release prep + dbt test resolution"
+            },
+            {
+              "timestamp": "2026-04-17 18:00:00",
+              "content": "Sofia: failing tests triaged \u2014 none blocking"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1510",
+          "entries": [
+            {
+              "timestamp": "2026-03-10 11:00:00",
+              "content": "Diego: CLIP-1510 pipeline notes"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-111",
+          "entries": [
+            {
+              "timestamp": "2026-01-15 09:00:00",
+              "content": "Mei: CDM-111 early health metrics spike"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1525-named-anon-source-label",
+          "entries": [
+            {
+              "timestamp": "2026-05-18 14:00:00",
+              "content": "Ana: named-anon label for miss reasons"
+            },
+            {
+              "timestamp": "2026-05-19 10:00:00",
+              "content": "Ana: dashboard must show named-anon split"
+            }
+          ]
+        },
+        {
+          "name": "pipeline/clip_inferred_customer_entity",
+          "entries": [
+            {
+              "timestamp": "2025-11-01 12:00:00",
+              "content": "Team: ICE legacy monolithic \u2014 DEPRECATED do not extend"
+            }
+          ]
+        },
+        {
+          "name": "stage",
+          "entries": [
+            {
+              "timestamp": "2026-06-20 09:00:00",
+              "content": "Team: stage OKR metrics validation"
+            },
+            {
+              "timestamp": "2026-07-01 11:00:00",
+              "content": "Team: stage green for partner demo"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "CLIP on-call \u2014 when to bounce a workflow",
+          "project": "clip-databricks-workflows",
+          "tags": [
+            "ops"
+          ],
+          "dateCreated": "2026-05-01"
+        },
+        {
+          "title": "OKR miss reasons need FP/FN before exec dashboards",
+          "project": "clip-databricks-workflows",
+          "tags": [
+            "metrics"
+          ],
+          "dateCreated": "2026-05-14"
+        },
+        {
+          "title": "Never extend deprecated ICE monolithic pipeline",
+          "project": "clip-databricks-workflows",
+          "tags": [
+            "ops"
+          ],
+          "dateCreated": "2025-11-01"
+        },
+        {
+          "title": "Named-anon misses need their own dashboard slice",
+          "project": "clip-databricks-workflows",
+          "tags": [
+            "metrics"
+          ],
+          "dateCreated": "2026-05-18"
+        }
+      ],
+      "relatedProjects": [
+        "unified-transaction-matching",
+        "zillow-web",
+        "cursor-cortex"
+      ]
+    },
+    {
+      "name": "unified-transaction-matching",
+      "description": "UTM \u2014 team online context beyond your local branches",
+      "stats": {
+        "totalBranches": 9,
+        "totalBranchEntries": 11
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-05 12:00:00",
+              "content": "Team: matching precision weekly"
+            },
+            {
+              "timestamp": "2026-07-01 12:00:00",
+              "content": "Team: matching precision weekly \u2014 still green"
+            },
+            {
+              "timestamp": "2026-07-10 09:00:00",
+              "content": "Diego: candidate-pair sampling notes"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-223",
+          "entries": [
+            {
+              "timestamp": "2026-02-14 15:00:00",
+              "content": "Mei: CDM-223 candidate pairs"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-265",
+          "entries": [
+            {
+              "timestamp": "2026-03-01 09:30:00",
+              "content": "Diego: false-positive budget"
+            }
+          ]
+        },
+        {
+          "name": "prototype",
+          "entries": [
+            {
+              "timestamp": "2025-11-20 18:00:00",
+              "content": "Sofia: prototype scoring notes"
+            }
+          ]
+        },
+        {
+          "name": "release/10-15-25",
+          "entries": [
+            {
+              "timestamp": "2025-10-15 20:00:00",
+              "content": "Luis: release checklist 10/15"
+            }
+          ]
+        },
+        {
+          "name": "stage",
+          "entries": [
+            {
+              "timestamp": "2026-06-01 10:00:00",
+              "content": "Team: stage parity checklist before release"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-468",
+          "entries": [
+            {
+              "timestamp": "2026-04-12 14:00:00",
+              "content": "Luis: ZHL lead metadata leakage \u2014 do not ship"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/small-cluster-edges-timeout",
+          "entries": [
+            {
+              "timestamp": "2026-03-05 18:00:00",
+              "content": "Oncall: bump small_cluster_edges timeout"
+            }
+          ]
+        },
+        {
+          "name": "release/10-13-25",
+          "entries": [
+            {
+              "timestamp": "2025-10-13 19:00:00",
+              "content": "Team: release checklist 10/13"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Matching is concepts + edges \u2014 not flat embeds",
+          "project": "unified-transaction-matching",
+          "tags": [
+            "architecture"
+          ],
+          "dateCreated": "2026-01-10"
+        },
+        {
+          "title": "Weekly edges need pruning policy or graph bloats",
+          "project": "unified-transaction-matching",
+          "tags": [
+            "ops"
+          ],
+          "dateCreated": "2026-01-15"
+        }
+      ],
+      "relatedProjects": [
+        "clip-databricks-workflows",
+        "polaris-identity-api",
+        "cortex-pitch"
+      ]
+    },
+    {
+      "name": "polaris-identity-api",
+      "description": "Identity API \u2014 teammate bounce / ops notes online",
+      "stats": {
+        "totalBranches": 5,
+        "totalBranchEntries": 9
+      },
+      "branches": [
+        {
+          "name": "master",
+          "entries": [
+            {
+              "timestamp": "2026-05-20 10:00:00",
+              "content": "Team: authz matrix refresh"
+            },
+            {
+              "timestamp": "2026-06-15 10:00:00",
+              "content": "Team: authz matrix refresh v2"
+            },
+            {
+              "timestamp": "2026-07-01 09:00:00",
+              "content": "Oncall: pool metric dashboard live"
+            }
+          ]
+        },
+        {
+          "name": "service-bounce-20250701-1920",
+          "entries": [
+            {
+              "timestamp": "2025-07-01 19:20:00",
+              "content": "Oncall: bounce at 19:20 \u2014 connection pool"
+            },
+            {
+              "timestamp": "2025-07-01 19:45:00",
+              "content": "Oncall: recovered; add pool metric"
+            }
+          ]
+        },
+        {
+          "name": "service-bounce-20251120-1430",
+          "entries": [
+            {
+              "timestamp": "2025-11-20 14:30:00",
+              "content": "Oncall: bounce 14:30 \u2014 cert rotate"
+            }
+          ]
+        },
+        {
+          "name": "service-bounce-20260312-0915",
+          "entries": [
+            {
+              "timestamp": "2026-03-12 09:15:00",
+              "content": "Oncall: bounce 09:15 \u2014 GC pressure"
+            },
+            {
+              "timestamp": "2026-03-12 09:40:00",
+              "content": "Oncall: recovered; add GC alert"
+            }
+          ]
+        },
+        {
+          "name": "docs/bounce-playbook",
+          "entries": [
+            {
+              "timestamp": "2026-03-12 11:00:00",
+              "content": "Team: prefer scale-out before restart"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Bounce playbook \u2014 prefer scale before restart",
+          "project": "polaris-identity-api",
+          "tags": [
+            "ops"
+          ],
+          "dateCreated": "2025-11-20"
+        }
+      ],
+      "relatedProjects": [
+        "zillow-web",
+        "unified-transaction-matching"
+      ]
+    },
+    {
+      "name": "zillow-web",
+      "description": "zillow-web team notes \u2014 online only mirror for demo",
+      "stats": {
+        "totalBranches": 4,
+        "totalBranchEntries": 6
+      },
+      "branches": [
+        {
+          "name": "master",
+          "entries": [
+            {
+              "timestamp": "2026-04-10 11:00:00",
+              "content": "Team: CLIP surface area owners"
+            },
+            {
+              "timestamp": "2026-06-18 16:00:00",
+              "content": "Sofia: first-person OSS language checklist"
+            },
+            {
+              "timestamp": "2026-07-01 10:00:00",
+              "content": "Team: CLIP surface owners refreshed"
+            }
+          ]
+        },
+        {
+          "name": "docs/clip-handoff",
+          "entries": [
+            {
+              "timestamp": "2026-05-12 13:00:00",
+              "content": "Diego: handoff notes for CLIP pipelines"
+            }
+          ]
+        },
+        {
+          "name": "docs/oss-language",
+          "entries": [
+            {
+              "timestamp": "2026-06-20 11:00:00",
+              "content": "Sofia: first-person OSS language for public decks"
+            }
+          ]
+        },
+        {
+          "name": "chore/clip-owners",
+          "entries": [
+            {
+              "timestamp": "2026-05-01 09:00:00",
+              "content": "Diego: CODEOWNERS for CLIP touchpoints"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Zillow language \u2014 first-person only, no logo claims",
+          "project": "zillow-web",
+          "tags": [
+            "comms"
+          ],
+          "dateCreated": "2026-04-21"
+        }
+      ],
+      "relatedProjects": [
+        "clip-databricks-workflows",
+        "cortex-pitch"
+      ]
+    },
+    {
+      "name": "Homebridge",
+      "description": "Home lab \u2014 team shared automation notes (online)",
+      "stats": {
+        "totalBranches": 4,
+        "totalBranchEntries": 6
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-03-08 20:00:00",
+              "content": "Kai: bridge plugin pin list"
+            },
+            {
+              "timestamp": "2026-07-01 21:10:00",
+              "content": "Kai: weekend restore drill"
+            },
+            {
+              "timestamp": "2026-07-10 20:00:00",
+              "content": "Kai: plugin pin list after OS update"
+            }
+          ]
+        },
+        {
+          "name": "feat/voice-jarvis-hook",
+          "entries": [
+            {
+              "timestamp": "2026-06-20 19:00:00",
+              "content": "Mei: optional TTS hook for lab demos"
+            }
+          ]
+        },
+        {
+          "name": "feat/weekend-restore",
+          "entries": [
+            {
+              "timestamp": "2026-07-05 19:00:00",
+              "content": "Mei: restore drill \u2014 12 min to green"
+            }
+          ]
+        },
+        {
+          "name": "docs/never-promote-lab",
+          "entries": [
+            {
+              "timestamp": "2026-06-01 12:00:00",
+              "content": "Team: lab stays personal scope forever"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Lab is personal \u2014 never promote to company scope",
+          "project": "Homebridge",
+          "tags": [
+            "governance"
+          ],
+          "dateCreated": "2026-06-01"
+        }
+      ],
+      "relatedProjects": [
+        "sea-map",
+        "cortex-pitch"
+      ]
+    },
+    {
+      "name": "sea-map",
+      "description": "sea-map \u2014 teammate cartography notes online",
+      "stats": {
+        "totalBranches": 3,
+        "totalBranchEntries": 6
+      },
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-02-11 12:00:00",
+              "content": "Ana: tile cache strategy"
+            },
+            {
+              "timestamp": "2026-05-03 15:30:00",
+              "content": "Luis: offline pack sizes"
+            },
+            {
+              "timestamp": "2026-06-12 11:00:00",
+              "content": "Ana: offline pack size budget"
+            },
+            {
+              "timestamp": "2026-07-01 15:00:00",
+              "content": "Luis: tile cache eviction policy"
+            }
+          ]
+        },
+        {
+          "name": "feat/layer-toggle",
+          "entries": [
+            {
+              "timestamp": "2026-04-19 10:00:00",
+              "content": "Sofia: layer visibility UX"
+            }
+          ]
+        },
+        {
+          "name": "feat/provenance-layers",
+          "entries": [
+            {
+              "timestamp": "2026-05-01 10:00:00",
+              "content": "Sofia: each layer keeps provenance metadata"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Map memory = layers + provenance, not one PNG",
+          "project": "sea-map",
+          "tags": [
+            "product"
+          ],
+          "dateCreated": "2026-04-19"
+        }
+      ],
+      "relatedProjects": [
+        "Homebridge",
+        "norte-design-system"
+      ]
+    },
+    {
+      "name": "clip-databricks-dashboards",
+      "description": "CLIP OKR dashboards \u2014 teammate widget notes online",
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-05-01 09:00:00",
+              "content": "Team: entity grade color legend locked"
+            },
+            {
+              "timestamp": "2026-06-01 10:00:00",
+              "content": "Team: production deploy checklist updated"
+            },
+            {
+              "timestamp": "2026-07-01 09:00:00",
+              "content": "Team: entity grade docs refreshed"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1435",
+          "entries": [
+            {
+              "timestamp": "2026-04-20 11:00:00",
+              "content": "Sofia: OKR metrics widgets by grade"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1559",
+          "entries": [
+            {
+              "timestamp": "2026-05-08 16:00:00",
+              "content": "Ana: daily GUID-ZUID association tracking"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1550",
+          "entries": [
+            {
+              "timestamp": "2026-04-28 13:00:00",
+              "content": "Diego: dashboard deploy smoke"
+            }
+          ]
+        },
+        {
+          "name": "stage",
+          "entries": [
+            {
+              "timestamp": "2026-05-10 10:00:00",
+              "content": "Team: stage validation before prod"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-231",
+          "entries": [
+            {
+              "timestamp": "2026-03-01 10:00:00",
+              "content": "Luis: CDM-231 dashboard wiring"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-312",
+          "entries": [
+            {
+              "timestamp": "2026-04-05 15:00:00",
+              "content": "Ana: hair metrics unlinking reasons widget"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1536",
+          "entries": [
+            {
+              "timestamp": "2026-04-18 12:00:00",
+              "content": "Sofia: dashboard parity with CLIP-1536 release"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Dashboard grade colors must match pipeline enums",
+          "project": "clip-databricks-dashboards",
+          "tags": [
+            "ui",
+            "clip"
+          ],
+          "dateCreated": "2026-05-01"
+        },
+        {
+          "title": "Widget deploy order: grade \u2192 association \u2192 miss reasons",
+          "project": "clip-databricks-dashboards",
+          "tags": [
+            "ops"
+          ],
+          "dateCreated": "2026-05-01"
+        }
+      ],
+      "relatedProjects": [
+        "clip-databricks-workflows",
+        "zillow-web"
+      ],
+      "stats": {
+        "totalBranches": 8,
+        "totalBranchEntries": 10
+      }
+    },
+    {
+      "name": "consolidated-data",
+      "description": "UTM consolidated data layer \u2014 teammate CDM notes",
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-01 12:00:00",
+              "content": "Team: Hive\u2192Databricks migration board"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-370",
+          "entries": [
+            {
+              "timestamp": "2026-03-18 10:00:00",
+              "content": "Mei: NewCon builder lead integration complete"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-371",
+          "entries": [
+            {
+              "timestamp": "2026-03-22 11:00:00",
+              "content": "Luis: ZGMI mortgage lead integration"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-368",
+          "entries": [
+            {
+              "timestamp": "2026-02-28 15:00:00",
+              "content": "Diego: CRM Hive migration urgency notes"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-704",
+          "entries": [
+            {
+              "timestamp": "2026-05-05 09:00:00",
+              "content": "Ana: Neustar+ZGMI 1yr backfill window"
+            }
+          ]
+        },
+        {
+          "name": "feature/PART-2145-add-FUB-b2b-leads",
+          "entries": [
+            {
+              "timestamp": "2026-04-02 14:00:00",
+              "content": "Sofia: FUB B2B leads integration"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-280",
+          "entries": [
+            {
+              "timestamp": "2026-01-20 11:00:00",
+              "content": "Mei: view count on consolidated_home_views"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-384",
+          "entries": [
+            {
+              "timestamp": "2026-04-10 14:00:00",
+              "content": "Diego: agentmart \u2192 premier_agent.crm_bronze"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-587",
+          "entries": [
+            {
+              "timestamp": "2026-05-20 10:00:00",
+              "content": "Luis: userdb + parcelmaster Hive\u2192Databricks"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-454",
+          "entries": [
+            {
+              "timestamp": "2026-03-28 16:00:00",
+              "content": "Ana: customer_eml always-null bug \u2014 stop over-normalizing"
+            }
+          ]
+        },
+        {
+          "name": "stage",
+          "entries": [
+            {
+              "timestamp": "2026-06-15 09:00:00",
+              "content": "Team: stage consolidated tables parity"
+            }
+          ]
+        },
+        {
+          "name": "release/2026-03-09",
+          "entries": [
+            {
+              "timestamp": "2026-03-09 20:00:00",
+              "content": "Team: release train 2026-03-09"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "FUB leads are a 7th source \u2014 do not fold into CRM blindly",
+          "project": "consolidated-data",
+          "tags": [
+            "data"
+          ],
+          "dateCreated": "2026-04-02"
+        },
+        {
+          "title": "Email normalization removed null emails \u2014 reverse carefully",
+          "project": "consolidated-data",
+          "tags": [
+            "bug"
+          ],
+          "dateCreated": "2026-03-28"
+        }
+      ],
+      "relatedProjects": [
+        "unified-transaction-matching",
+        "matched-transactions",
+        "clip-databricks-workflows"
+      ],
+      "stats": {
+        "totalBranches": 12,
+        "totalBranchEntries": 12
+      }
+    },
+    {
+      "name": "matched-transactions",
+      "description": "Match selection pipeline \u2014 teammate hotfixes online",
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-06-10 09:00:00",
+              "content": "Team: weekly match precision review"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-468",
+          "entries": [
+            {
+              "timestamp": "2026-04-12 16:00:00",
+              "content": "Luis: ZHL metadata leakage fix notes"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-513",
+          "entries": [
+            {
+              "timestamp": "2026-05-01 10:00:00",
+              "content": "Mei: ZGMI & Nucon simplified integration"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/migrate-crm-source-to-databricks",
+          "entries": [
+            {
+              "timestamp": "2026-03-15 18:00:00",
+              "content": "Oncall: CRM source Unity Catalog cutover"
+            }
+          ]
+        },
+        {
+          "name": "hotfix/large-cluster-edges-timeout",
+          "entries": [
+            {
+              "timestamp": "2026-02-20 20:00:00",
+              "content": "Oncall: large cluster edges timeout bump"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-455",
+          "entries": [
+            {
+              "timestamp": "2026-04-22 11:00:00",
+              "content": "Mei: snapshot metrics \u2192 partitioned tables"
+            }
+          ]
+        },
+        {
+          "name": "feature/CDM-223",
+          "entries": [
+            {
+              "timestamp": "2026-02-01 10:00:00",
+              "content": "Luis: CCPA paths in match selection"
+            }
+          ]
+        },
+        {
+          "name": "feature/PART-2265-add-FUB-b2b-leads",
+          "entries": [
+            {
+              "timestamp": "2026-04-05 13:00:00",
+              "content": "Sofia: FUB B2B lead matching"
+            }
+          ]
+        },
+        {
+          "name": "feature/PART-2265-fub-lead-matching-fix",
+          "entries": [
+            {
+              "timestamp": "2026-04-08 17:00:00",
+              "content": "Sofia: FUB matching false-positive fix"
+            }
+          ]
+        },
+        {
+          "name": "stage",
+          "entries": [
+            {
+              "timestamp": "2026-06-18 10:00:00",
+              "content": "Team: stage match precision gate"
+            }
+          ]
+        },
+        {
+          "name": "release/2026-02-10",
+          "entries": [
+            {
+              "timestamp": "2026-02-10 19:00:00",
+              "content": "Team: release 2026-02-10"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Match selection \u2260 edge creation \u2014 separate failure modes",
+          "project": "matched-transactions",
+          "tags": [
+            "architecture"
+          ],
+          "dateCreated": "2026-03-01"
+        },
+        {
+          "title": "FUB matching fix before expanding B2B volume",
+          "project": "matched-transactions",
+          "tags": [
+            "data"
+          ],
+          "dateCreated": "2026-04-08"
+        }
+      ],
+      "relatedProjects": [
+        "unified-transaction-matching",
+        "consolidated-data",
+        "edge-creation"
+      ],
+      "stats": {
+        "totalBranches": 11,
+        "totalBranchEntries": 11
+      }
+    },
+    {
+      "name": "ZEXP",
+      "description": "Zillow Experimentation Platform \u2014 teammate FSM notes",
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-05-12 10:00:00",
+              "content": "Team: experiment identity > raw embeddings"
+            },
+            {
+              "timestamp": "2026-06-01 10:00:00",
+              "content": "Team: location metadata vs taxonomy watch"
+            },
+            {
+              "timestamp": "2026-07-01 11:00:00",
+              "content": "Kai: ORM versioning notes for experiment objects"
+            }
+          ]
+        },
+        {
+          "name": "statemgr/1-fsm-foundation",
+          "entries": [
+            {
+              "timestamp": "2026-04-01 11:00:00",
+              "content": "Kai: FSM foundation for experiment lifecycle"
+            }
+          ]
+        },
+        {
+          "name": "docs/experiment-identity",
+          "entries": [
+            {
+              "timestamp": "2026-05-20 14:00:00",
+              "content": "Ana: experiment identity checklist"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Chatbot context beats raw embed dumps for ZEXP identity",
+          "project": "ZEXP",
+          "tags": [
+            "zexp"
+          ],
+          "dateCreated": "2026-05-12"
+        },
+        {
+          "title": "Location metadata \u2260 taxonomy \u2014 do not conflate",
+          "project": "ZEXP",
+          "tags": [
+            "zexp"
+          ],
+          "dateCreated": "2026-06-01"
+        }
+      ],
+      "relatedProjects": [
+        "zillow-web",
+        "statelyv2",
+        "cortex-pitch"
+      ],
+      "stats": {
+        "totalBranches": 3,
+        "totalBranchEntries": 5
+      }
+    },
+    {
+      "name": "spark-edge-creation",
+      "description": "ICE / Spark graph edge creation \u2014 teammate architecture",
+      "branches": [
+        {
+          "name": "main",
+          "entries": [
+            {
+              "timestamp": "2026-03-01 09:00:00",
+              "content": "Team: ICE threshold playbook"
+            },
+            {
+              "timestamp": "2026-05-01 09:00:00",
+              "content": "Team: batch size defaults for ICE"
+            },
+            {
+              "timestamp": "2026-06-10 14:00:00",
+              "content": "Diego: shuffle spill watchlist"
+            }
+          ]
+        },
+        {
+          "name": "feature/CLIP-1509",
+          "entries": [
+            {
+              "timestamp": "2026-02-14 15:00:00",
+              "content": "Diego: entity resolution architecture notes"
+            }
+          ]
+        },
+        {
+          "name": "docs/transitive-closure",
+          "entries": [
+            {
+              "timestamp": "2026-02-20 11:00:00",
+              "content": "Mei: closure cost model notes"
+            }
+          ]
+        }
+      ],
+      "tacitKnowledge": [
+        {
+          "title": "Transitive closure cost dominates \u2014 batch carefully",
+          "project": "spark-edge-creation",
+          "tags": [
+            "spark",
+            "clip"
+          ],
+          "dateCreated": "2026-02-14"
+        }
+      ],
+      "relatedProjects": [
+        "clip-databricks-workflows",
+        "edge-creation",
+        "unified-transaction-matching"
+      ],
+      "stats": {
+        "totalBranches": 3,
+        "totalBranchEntries": 5
+      }
+    }
+  ],
+  "similarityData": [
+    {
+      "projectA": "cortex-pitch",
+      "projectB": "acme-payments",
+      "similarity": 0.42,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "cortex-pitch",
+      "projectB": "incognita-ops",
+      "similarity": 0.51,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "cortex-pitch",
+      "projectB": "norte-design-system",
+      "similarity": 0.58,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "cortex-pitch",
+      "projectB": "pilot-factory-a",
+      "similarity": 0.63,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "cortex-pitch",
+      "projectB": "cursor-cortex-ga",
+      "similarity": 0.71,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "pilot-factory-a",
+      "projectB": "acme-payments",
+      "similarity": 0.38,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "cursor-cortex-ga",
+      "projectB": "norte-design-system",
+      "similarity": 0.47,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "incognita-ops",
+      "projectB": "cursor-cortex-ga",
+      "similarity": 0.44,
+      "basis": "demo-mock"
+    },
+    {
+      "projectA": "cortex-pitch",
+      "projectB": "cursor-cortex",
+      "similarity": 0.78,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "cursor-cortex",
+      "projectB": "cursor-cortex-ga",
+      "similarity": 0.82,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "clip-databricks-workflows",
+      "projectB": "unified-transaction-matching",
+      "similarity": 0.66,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "clip-databricks-workflows",
+      "projectB": "zillow-web",
+      "similarity": 0.55,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "unified-transaction-matching",
+      "projectB": "polaris-identity-api",
+      "similarity": 0.48,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "zillow-web",
+      "projectB": "cortex-pitch",
+      "similarity": 0.52,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "Homebridge",
+      "projectB": "sea-map",
+      "similarity": 0.35,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "Homebridge",
+      "projectB": "cortex-pitch",
+      "similarity": 0.31,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "sea-map",
+      "projectB": "norte-design-system",
+      "similarity": 0.29,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "clip-databricks-workflows",
+      "projectB": "clip-databricks-dashboards",
+      "similarity": 0.88,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "consolidated-data",
+      "projectB": "unified-transaction-matching",
+      "similarity": 0.72,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "matched-transactions",
+      "projectB": "unified-transaction-matching",
+      "similarity": 0.8,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "matched-transactions",
+      "projectB": "consolidated-data",
+      "similarity": 0.7,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "ZEXP",
+      "projectB": "zillow-web",
+      "similarity": 0.55,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "ZEXP",
+      "projectB": "cortex-pitch",
+      "similarity": 0.4,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "spark-edge-creation",
+      "projectB": "clip-databricks-workflows",
+      "similarity": 0.75,
+      "basis": "demo-mock-from-local-cortex"
+    },
+    {
+      "projectA": "spark-edge-creation",
+      "projectB": "unified-transaction-matching",
+      "similarity": 0.5,
+      "basis": "demo-mock-from-local-cortex"
+    }
+  ]
+}

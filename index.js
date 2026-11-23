@@ -14,6 +14,80 @@ import path from 'path';
 import os from 'os';
 import AdmZip from 'adm-zip';
 import { notifyCortexDemoBridge } from './demo-bridge-notify.mjs';
+import {
+  getStorageRoot,
+  getLegacyStorageRoot,
+  getReadRoots,
+  ensureWriteLayout,
+  legacyStoreExists,
+} from './lib/storage-roots.js';
+
+/** Map a write-root path to the same relative path under legacy, or null. */
+function legacyTwinPath(filePath) {
+  const writeRoot = getStorageRoot();
+  const prefix = writeRoot.endsWith(path.sep) ? writeRoot : writeRoot + path.sep;
+  if (filePath !== writeRoot && !filePath.startsWith(prefix)) return null;
+  return getLegacyStorageRoot() + filePath.slice(writeRoot.length);
+}
+
+/** Read local path; if missing, fall back to the same relative path under ~/.cursor-cortex. */
+async function storageReadFile(filePath, encoding = 'utf8') {
+  try {
+    return await fs.readFile(filePath, encoding);
+  } catch (e) {
+    if (e?.code !== 'ENOENT') throw e;
+    const legacy = legacyTwinPath(filePath);
+    if (!legacy) throw e;
+    return await fs.readFile(legacy, encoding);
+  }
+}
+
+async function storageAccess(filePath) {
+  try {
+    await fs.access(filePath);
+  } catch (e) {
+    if (e?.code !== 'ENOENT') throw e;
+    const legacy = legacyTwinPath(filePath);
+    if (!legacy) throw e;
+    await fs.access(legacy);
+  }
+}
+
+/** Stat local path; if missing, fall back to legacy twin. */
+async function storageStat(filePath) {
+  try {
+    return await fs.stat(filePath);
+  } catch (e) {
+    if (e?.code !== 'ENOENT') throw e;
+    const legacy = legacyTwinPath(filePath);
+    if (!legacy) throw e;
+    return await fs.stat(legacy);
+  }
+}
+
+/** Merge directory listings across local + legacy (local names win). */
+async function storageReaddir(dirPath, options) {
+  const writeRoot = getStorageRoot();
+  const prefix = writeRoot.endsWith(path.sep) ? writeRoot : writeRoot + path.sep;
+  const underWrite = dirPath === writeRoot || dirPath.startsWith(prefix);
+  if (!underWrite) {
+    return fs.readdir(dirPath, options);
+  }
+  const seen = new Map();
+  for (const root of getReadRoots()) {
+    const mapped = root + dirPath.slice(writeRoot.length);
+    try {
+      const entries = await fs.readdir(mapped, options);
+      for (const ent of entries) {
+        const name = typeof ent === 'string' ? ent : ent.name;
+        if (!seen.has(name)) seen.set(name, ent);
+      }
+    } catch {
+      /* missing in this root */
+    }
+  }
+  return [...seen.values()];
+}
 
 // Lazy-load embeddings so MCP can handshake even if TensorFlow is slow/unavailable.
 let embeddingsModulePromise = null;
@@ -200,20 +274,6 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             jiraTicket: { type: 'string', description: 'Optional Jira ticket ID to include' },
           },
           required: ['branchName', 'projectName'],
-        },
-      },
-      {
-        name: 'generate_jira_comment',
-        description: 'Generate a comment for a Jira ticket about the changes without updating the ticket',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            ticketId: { type: 'string', description: 'Jira ticket ID to reference' },
-            branchName: { type: 'string', description: 'Name of the branch' },
-            projectName: { type: 'string', description: 'Name of the project' },
-            jiraBaseUrl: { type: 'string', description: 'Base URL of the Jira instance (optional)' },
-          },
-          required: ['ticketId', 'branchName', 'projectName'],
         },
       },
       {
@@ -405,52 +465,20 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         },
       },
       {
-        name: 'enhanced_branch_survey',
-        description: 'Semantic-first branch survey system for Knowledge Archaeology - provides comprehensive analysis using semantic search across all branches with completeness scoring, relationship mapping, and production readiness assessment. Uses AI-powered semantic understanding by default.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            currentProject: { type: 'string', description: 'Name of the current project (for highlighting)' },
-            includeAnalysis: { type: 'boolean', description: 'Include detailed analysis and scoring (default: true)' },
-            minCompletenessScore: { type: 'number', description: 'Minimum completeness score to include (0-100, default: 0)' },
-            detectRelationships: { type: 'boolean', description: 'Detect cross-branch relationships (default: true)' },
-            semanticAnalysis: { type: 'boolean', description: 'Use semantic search for conceptual discovery (default: true)' },
-            similarityThreshold: { type: 'number', description: 'Minimum similarity threshold for semantic relationships (0.0-1.0, default: 0.4)' },
-            conceptualQuery: { type: 'string', description: 'Optional semantic query to focus analysis on specific concepts' },
-          },
-          required: [],
-        },
-      },
-      {
         name: 'comprehensive_knowledge_search',
-        description: 'Global semantic-first search across ALL Cursor-Cortex knowledge including branch notes, tacit knowledge, archives, and context files. Provides unified discovery across entire knowledge base using AI-powered semantic understanding by default.',
+        description: 'Unified search across Local Cortex knowledge (branch notes, tacit knowledge, context, optional archives). Semantic-first when embeddings are available; otherwise multi-token text match. Prefer projectName to avoid cross-project noise.',
         inputSchema: {
           type: 'object',
           properties: {
             searchTerm: { type: 'string', description: 'Search query - finds relevant content across all knowledge types' },
             semanticSearch: { type: 'boolean', description: 'Use semantic search for concept-based retrieval (default: true)' },
-            similarityThreshold: { type: 'number', description: 'Minimum similarity threshold for semantic search results (0.0-1.0, default: 0.4)' },
-            includeArchives: { type: 'boolean', description: 'Include archived content in search (default: true)' },
-            maxResults: { type: 'number', description: 'Maximum number of results to return (default: 25)' },
+            similarityThreshold: { type: 'number', description: 'Minimum similarity threshold for semantic search results (0.0-1.0, default: 0.55)' },
+            includeArchives: { type: 'boolean', description: 'Include archived content in search (default: false)' },
+            maxResults: { type: 'number', description: 'Maximum number of results to return (default: 10)' },
             fileTypes: { type: 'string', description: 'Filter by file types: "branch_notes", "tacit_knowledge", "context", "archives", or "all" (default: "all")' },
-            projectName: { type: 'string', description: 'Optional: limit search to specific project' },
+            projectName: { type: 'string', description: 'Optional: limit search to specific project (strongly recommended)' },
           },
           required: ['searchTerm'],
-        },
-      },
-      {
-        name: 'construct_project_narrative',
-        description: 'Phase 2.1: Narrative Construction Engine - Weaves scattered technical details into coherent production stories using Knowledge Archaeology techniques',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            projectName: { type: 'string', description: 'Name of the project to construct narrative for' },
-            branchName: { type: 'string', description: 'Branch to analyze (defaults to main)' },
-            includeKnowledge: { type: 'boolean', description: 'Include tacit knowledge documents in narrative (default: true)' },
-            includeContext: { type: 'boolean', description: 'Include project context information (default: true)' },
-            narrativeType: { type: 'string', description: 'Type of narrative to construct: "technical", "executive", "full" (default: full)' },
-          },
-          required: ['projectName'],
         },
       },
       {
@@ -467,51 +495,6 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             showFullTimeline: { type: 'boolean', description: 'Show full timeline without date limits (default: false for performance)' },
           },
           required: [],
-        },
-      },
-      {
-        name: 'context_sync_guidance',
-        description: 'Provides contextual guidance for syncing project contexts based on timeline data and sync type',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            syncType: { type: 'string', description: 'Type of sync: "new-branch", "stage", "main", or "general"' },
-            projectName: { type: 'string', description: 'Name of the project' },
-            branchName: { type: 'string', description: 'Name of the branch (optional, used for branch-specific guidance)' },
-            timelineData: { type: 'string', description: 'Timeline data from timeline_reconstruction tool (optional)' },
-          },
-          required: ['syncType', 'projectName'],
-        },
-      },
-      {
-        name: 'analyze_documentation_gaps',
-        description: 'Analyzes folder structure to identify documentation needs and create knowledge capture checklists. Phase 2.3 of Knowledge Archaeology & Reality Sync Engine.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            folderPath: { type: 'string', description: 'Path to the folder to analyze for documentation gaps' },
-            projectName: { type: 'string', description: 'Name of the project for context and checklist generation' },
-            includeTests: { type: 'boolean', description: 'Whether to include test files in analysis (default: false)' },
-            includeNodeModules: { type: 'boolean', description: 'Whether to include node_modules in analysis (default: false)' },
-            maxDepth: { type: 'number', description: 'Maximum directory traversal depth (default: 5)' },
-            fileExtensions: { type: 'string', description: 'Comma-separated list of file extensions to analyze (default: "js,ts,py,md,json,yml,yaml")' },
-            createChecklist: { type: 'boolean', description: 'Whether to auto-generate a Cursor-Cortex completion checklist (default: true)' },
-          },
-          required: ['folderPath', 'projectName'],
-        },
-      },
-      {
-        name: 'migrate_context_files',
-        description: 'Migrate existing context files to the Smart Hybrid Context System. Converts main/master contexts to project_context.md and preserves branch-specific contexts.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            projectName: { type: 'string', description: 'Name of the project to migrate (or "all" for all projects)' },
-            dryRun: { type: 'boolean', description: 'Preview migration without making changes (default: true)' },
-            createBackup: { type: 'boolean', description: 'Create backup of existing contexts before migration (default: true)' },
-            migrationStrategy: { type: 'string', description: 'Migration strategy: "main-to-project" (default), "custom"', enum: ['main-to-project', 'custom'] },
-          },
-          required: ['projectName'],
         },
       },
       {
@@ -806,12 +789,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     notifyCortexDemoBridge(name, { ...toolArgs });
 
     // Use the processed arguments for the rest of the function
-    // Get root storage directory for cursor-cortex files
-    function getStorageRoot() {
-      return path.join(os.homedir(), '.cursor-cortex');
-    }
+    // getStorageRoot / storageReadFile / storageAccess / storageReaddir:
+    // writes → ~/.local-cortex; reads fall back to ~/.cursor-cortex.
 
-    // Get path to branch note file
+    // Get path to branch note file (always under the write root)
     function getBranchNotePath(projectName, branchName) {
       const safeProjectName = projectName.replace(/[^a-zA-Z0-9-_]/g, '_');
       const safeBranchName = branchName.replace(/[^a-zA-Z0-9-_]/g, '_');
@@ -833,13 +814,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     //   const archiveDir = path.join(getStorageRoot(), 'branch_notes', safeProjectName, 'archives');
     //   
     //   try {
-    //     await fs.access(archiveDir);
+    //     await storageAccess(archiveDir);
     //   } catch (error) {
     //     // Archives directory doesn't exist yet
     //     return [];
     //   }
     //   
-    //   const files = await fs.readdir(archiveDir);
+    //   const files = await storageReaddir(archiveDir);
     //   return files.filter(file => file.startsWith(`${safeBranchName}_`) && file.endsWith('.md'))
     //     .map(file => {
     //       const dateStr = file.slice(safeBranchName.length + 1, -3);
@@ -877,7 +858,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     async function listContextFiles(projectName) {
       const contextDir = path.join(getStorageRoot(), 'context', projectName.replace(/[^a-zA-Z0-9-_]/g, '_'));
       try {
-        const files = await fs.readdir(contextDir);
+        const files = await storageReaddir(contextDir);
         return files.filter(file => file.endsWith('_context.md'));
       } catch (error) {
         if (error.code === 'ENOENT') {
@@ -891,7 +872,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     async function getAllContextProjects() {
       const contextRoot = path.join(getStorageRoot(), 'context');
       try {
-        const dirs = await fs.readdir(contextRoot);
+        const dirs = await storageReaddir(contextRoot);
         return dirs;
       } catch (error) {
         if (error.code === 'ENOENT') {
@@ -910,7 +891,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     async function ensureDirectoryExists(filePath) {
       const dir = path.dirname(filePath);
       try {
-        await fs.access(dir);
+        await storageAccess(dir);
       } catch {
         await fs.mkdir(dir, { recursive: true });
       }
@@ -924,7 +905,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     // Extract latest entry from branch note (currently unused but kept for future use)
     // async function getLatestBranchNoteEntry(filePath) {
     //   try {
-    //     const content = await fs.readFile(filePath, 'utf-8');
+    //     const content = await storageReadFile(filePath, 'utf-8');
     //     const entries = content.split('## ').filter(Boolean);
     //     if (entries.length > 0) {
     //       const latestEntry = entries[entries.length - 1];
@@ -967,7 +948,7 @@ ${semaphore.context || 'No additional context provided.'}
         for (const perspective of perspectives) {
           try {
             const perspectiveFile = path.join(analysisDir, `${perspective}_hat.md`);
-            const content = await fs.readFile(perspectiveFile, 'utf8');
+            const content = await storageReadFile(perspectiveFile, 'utf8');
             // Extract just the analysis section
             const analysisSection = content.split('## Analysis')[1];
             if (analysisSection) {
@@ -1352,7 +1333,7 @@ Develop a practical implementation approach for your recommendation. Consider se
         
         for (const stepFile of stepFiles) {
           try {
-            const content = await fs.readFile(path.join(analysisDir, `synthesis_${stepFile}.md`), 'utf8');
+            const content = await storageReadFile(path.join(analysisDir, `synthesis_${stepFile}.md`), 'utf8');
             synthesesSteps[stepFile] = content;
           } catch (error) {
             console.error(`Warning: Could not read synthesis_${stepFile}.md: ${error.message}`);
@@ -1457,7 +1438,7 @@ Please check individual synthesis step files in the analysis directory.
     // Get entries since last commit separator
     async function getEntriesSinceLastCommit(filePath) {
       try {
-        const content = await fs.readFile(filePath, 'utf-8');
+        const content = await storageReadFile(filePath, 'utf-8');
         
         // Split by section headers
         const sections = content.split('## ').filter(Boolean);
@@ -1541,7 +1522,7 @@ All changes:
       
       // Otherwise, try to find the checklist by partial name
       try {
-        const files = await fs.readdir(checklistDir);
+        const files = await storageReaddir(checklistDir);
         const matchingFile = files.find(file => 
           file.includes(checklistName) && file.endsWith('-checklist.md')
         );
@@ -1567,7 +1548,7 @@ All changes:
         
         let content = '';
         try {
-          content = await fs.readFile(filePath, 'utf-8');
+          content = await storageReadFile(filePath, 'utf-8');
         } catch (error) {
           if (error.code !== 'ENOENT') throw error;
           // File doesn't exist yet, create a new one with header
@@ -1583,7 +1564,7 @@ All changes:
         // Generate and store embedding for updated branch note (async, don't block response)
         try {
           // Read the complete updated content for embedding
-          const fullContent = await fs.readFile(filePath, 'utf-8');
+          const fullContent = await storageReadFile(filePath, 'utf-8');
           
           // Extract meaningful text for embedding (first 20 lines of substantial content)
           const lines = fullContent.split('\n').filter(line => line.trim());
@@ -1653,7 +1634,7 @@ All changes:
         let existingContent = null;
         let isOverwrite = false;
         try {
-          existingContent = await fs.readFile(filePath, 'utf-8');
+          existingContent = await storageReadFile(filePath, 'utf-8');
           isOverwrite = true;
           console.error(`WARNING: Overwriting existing context file at ${filePath}`);
         } catch (error) {
@@ -1785,7 +1766,7 @@ All changes:
         // Read project context
         const projectContextPath = getContextFilePath(proj, branchName, 'project');
         try {
-          const projectContent = await fs.readFile(projectContextPath, 'utf-8');
+          const projectContent = await storageReadFile(projectContextPath, 'utf-8');
           resultText += `# 📋 PROJECT CONTEXT (Shared)\n\n${projectContent}`;
           hasContent = true;
         } catch (error) {
@@ -1878,7 +1859,7 @@ All changes:
         // Read branch context
         const branchContextPath = getContextFilePath(proj, branch, 'branch');
         try {
-          const branchContent = await fs.readFile(branchContextPath, 'utf-8');
+          const branchContent = await storageReadFile(branchContextPath, 'utf-8');
           resultText += `# 🌿 BRANCH CONTEXT (${branch})\n\n${branchContent}`;
           hasContent = true;
         } catch (error) {
@@ -1927,7 +1908,7 @@ All changes:
       
       try {
         const filePath = getContextFilePath(projectName, 'main', 'pipeline', pipelineName);
-        const content = await fs.readFile(filePath, 'utf8');
+        const content = await storageReadFile(filePath, 'utf8');
         
         return {
           content: [
@@ -1983,7 +1964,7 @@ All changes:
             // Read file to extract title
             let title = branchName;
             try {
-              const content = await fs.readFile(filePath, 'utf-8');
+              const content = await storageReadFile(filePath, 'utf-8');
               const titleMatch = content.match(/# (.+?)\n/);
               if (titleMatch) {
                 title = titleMatch[1];
@@ -2099,86 +2080,6 @@ All changes:
           ],
         };
       }
-    } else if (name === 'generate_jira_comment') {
-      try {
-        const { ticketId, branchName, projectName, jiraBaseUrl } = toolArgs;
-        const filePath = getBranchNotePath(projectName, branchName);
-        
-        console.log(`Generating Jira comment for ticket ${ticketId} based on branch note`);
-        
-        // Get branch note content
-        let branchNoteContent;
-        try {
-          branchNoteContent = await fs.readFile(filePath, 'utf-8');
-        } catch (error) {
-          if (error.code === 'ENOENT') {
-            return {
-              isError: true,
-              content: [
-                {
-                  type: 'text',
-                  text: `No branch note exists yet for branch "${branchName}" in project "${projectName}". Cannot generate Jira comment.`,
-                },
-              ],
-            };
-          }
-          throw error;
-        }
-        
-        // Extract entries from branch note
-        const entries = branchNoteContent.split('## ').filter(Boolean);
-        if (entries.length === 0) {
-          return {
-            isError: true,
-            content: [
-              {
-                type: 'text',
-                text: `Branch note exists but has no entries. Cannot generate Jira comment.`,
-              },
-            ],
-          };
-        }
-        
-        // Format the comment
-        let comment = `*Updates from branch: ${branchName}*\n\n`;
-        entries.forEach(entry => {
-          const lines = entry.split('\n');
-          const timestamp = lines[0].trim();
-          const changes = lines.slice(1).filter(line => line.trim() !== '').join('\n');
-          
-          comment += `h5. ${timestamp}\n${changes}\n\n`;
-        });
-        
-        // Add link to Jira if base URL is provided
-        let ticketUrl = '';
-        if (jiraBaseUrl) {
-          ticketUrl = `${jiraBaseUrl.replace(/\/$/, '')}/browse/${ticketId}`;
-          comment += `\n[View ticket|${ticketUrl}]`;
-        }
-        
-        return {
-          content: [
-            {
-              type: 'text',
-              text: comment,
-            },
-            {
-              type: 'text',
-              text: ticketUrl ? `\nTicket URL: ${ticketUrl}` : '',
-            },
-          ],
-        };
-      } catch (error) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `Error generating Jira comment: ${error.message}`,
-            },
-          ],
-        };
-      }
     } else if (name === 'generate_embeddings') {
       try {
         const { forceRegenerate = false, verbose = true } = toolArgs;
@@ -2237,7 +2138,7 @@ All changes:
         
         // Check if file exists
         try {
-          await fs.access(filePath);
+          await storageAccess(filePath);
         } catch (error) {
           if (error.code === 'ENOENT') {
             return {
@@ -2254,7 +2155,7 @@ All changes:
         }
         
         // Read the current content
-        let content = await fs.readFile(filePath, 'utf-8');
+        let content = await storageReadFile(filePath, 'utf-8');
         
         // Format the commit separator
         const timestamp = getFormattedDateTime();
@@ -2489,7 +2390,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           const checklistDir = await getChecklistPath(projectName, 'list');
           
           try {
-            const files = await fs.readdir(checklistDir);
+            const files = await storageReaddir(checklistDir);
             const checklists = files.filter(file => file.endsWith('-checklist.md'));
             
             if (checklists.length === 0) {
@@ -2531,7 +2432,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           const checklistPath = await getChecklistPath(projectName, checklistName);
           
           try {
-            const content = await fs.readFile(checklistPath, 'utf8');
+            const content = await storageReadFile(checklistPath, 'utf8');
             
             return {
               content: [
@@ -2584,7 +2485,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         const checklistPath = await getChecklistPath(projectName, checklistName);
         
         try {
-          let content = await fs.readFile(checklistPath, 'utf8');
+          let content = await storageReadFile(checklistPath, 'utf8');
           let updated = false;
           let updateReport = '';
           
@@ -2601,13 +2502,13 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
             let branchNoteContent = '';
             
             try {
-              contextContent = await fs.readFile(contextFilePath, 'utf8');
+              contextContent = await storageReadFile(contextFilePath, 'utf8');
             } catch (error) {
               console.error(`No context file found for ${branchName}: ${error.message}`);
             }
             
             try {
-              branchNoteContent = await fs.readFile(branchNotePath, 'utf8');
+              branchNoteContent = await storageReadFile(branchNotePath, 'utf8');
             } catch (error) {
               console.error(`No branch note found for ${branchName}: ${error.message}`);
             }
@@ -2777,7 +2678,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         const checklistPath = await getChecklistPath(projectName, checklistName);
         
         try {
-          let content = await fs.readFile(checklistPath, 'utf8');
+          let content = await storageReadFile(checklistPath, 'utf8');
           
           // Map of sign-off items to their regex patterns
           const signOffMap = {
@@ -2861,7 +2762,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         async function getAllProjectDirs() {
           const knowledgeRoot = path.join(getStorageRoot(), 'knowledge');
           try {
-            const dirs = await fs.readdir(knowledgeRoot);
+            const dirs = await storageReaddir(knowledgeRoot);
             return dirs;
           } catch (error) {
             if (error.code === 'ENOENT') {
@@ -2882,7 +2783,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           
           // Otherwise, try to find the document by partial name
           try {
-            const files = await fs.readdir(knowledgeDir);
+            const files = await storageReaddir(knowledgeDir);
             const matchingFile = files.find(file => 
               file.includes(docName) && file.endsWith('.md')
             );
@@ -2902,7 +2803,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         async function listKnowledgeDocs(projectName) {
           const knowledgeDir = getKnowledgeDir(projectName);
           try {
-            const files = await fs.readdir(knowledgeDir);
+            const files = await storageReaddir(knowledgeDir);
             return files.filter(file => file.endsWith('.md'));
           } catch {
             // Directory doesn't exist, which will be handled in the read function
@@ -2939,7 +2840,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
               for (const vectorResult of vectorResults) {
                 try {
                   const docPath = path.join(getKnowledgeDir(projectName), `${vectorResult.document}.md`);
-                  const content = await fs.readFile(docPath, 'utf8');
+                  const content = await storageReadFile(docPath, 'utf8');
                   
                   // Extract title and tags from content
                   const titleMatch = content.match(/\*\*Title:\*\*\s*(.*?)\s*\n/);
@@ -2987,7 +2888,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
             for (const doc of docs) {
               try {
                 const docPath = path.join(getKnowledgeDir(project), doc);
-                const content = await fs.readFile(docPath, 'utf8');
+                const content = await storageReadFile(docPath, 'utf8');
                 
                 // Check for search term in content if provided
                 const matchesSearchTerm = !searchTerm || content.toLowerCase().includes(searchTerm.toLowerCase());
@@ -3152,7 +3053,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           const docPath = await getKnowledgeDocPath(projectName, documentName);
           
           try {
-            const content = await fs.readFile(docPath, 'utf8');
+            const content = await storageReadFile(docPath, 'utf8');
             
             return {
               content: [
@@ -3196,7 +3097,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         // Read branch note content
         let branchNoteContent;
         try {
-          branchNoteContent = await fs.readFile(branchNotePath, 'utf-8');
+          branchNoteContent = await storageReadFile(branchNotePath, 'utf-8');
         } catch (error) {
           if (error.code === 'ENOENT') {
             return {
@@ -3418,14 +3319,14 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         console.log(`Searching branch notes for: "${searchTerm}"`);
         
         const results = [];
-        const storageRoot = path.join(os.homedir(), '.cursor-cortex');
+        const storageRoot = getStorageRoot();
         const branchNotesDir = path.join(storageRoot, 'branch_notes');
         
         // Get projects to search
         let projectsToSearch = [];
         if (projectName === 'all') {
           try {
-            const dirs = await fs.readdir(branchNotesDir);
+            const dirs = await storageReaddir(branchNotesDir);
             projectsToSearch = dirs.filter(dir => !dir.startsWith('.'));
           } catch (error) {
             projectsToSearch = [];
@@ -3464,7 +3365,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
                 
                 try {
                   const notePath = path.join(branchNotesDir, project, `${branch}.md`);
-                  const content = await fs.readFile(notePath, 'utf8');
+                  const content = await storageReadFile(notePath, 'utf8');
                   
                   // Apply date range filter if specified
                   if (dateRange) {
@@ -3561,7 +3462,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
             const projectBranchDir = path.join(branchNotesDir, project);
             
             try {
-              const branchFiles = await fs.readdir(projectBranchDir);
+              const branchFiles = await storageReaddir(projectBranchDir);
               const noteFiles = branchFiles.filter(file => file.endsWith('.md'));
               
               for (const noteFile of noteFiles) {
@@ -3573,7 +3474,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
                 }
                 
                 const notePath = path.join(projectBranchDir, noteFile);
-                const content = await fs.readFile(notePath, 'utf8');
+                const content = await storageReadFile(notePath, 'utf8');
                 
                 // Apply date range filter if specified
                 if (dateRange) {
@@ -3638,7 +3539,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           const withMtime = await Promise.all(
             results.map(async (r) => {
               try {
-                const st = await fs.stat(r.path);
+                const st = await storageStat(r.path);
                 return { ...r, _mtime: st.mtimeMs };
               } catch {
                 return { ...r, _mtime: 0 };
@@ -3705,7 +3606,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         console.log(`Archiving branch note at ${filePath} to ${archiveFilePath}`);
         
         // Read the current content
-        let content = await fs.readFile(filePath, 'utf-8');
+        let content = await storageReadFile(filePath, 'utf-8');
         
         // Archive the branch note
         await fs.writeFile(archiveFilePath, content);
@@ -3740,7 +3641,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         
         // Check if the file exists
         try {
-          await fs.access(filePath);
+          await storageAccess(filePath);
         } catch (error) {
           if (error.code === 'ENOENT') {
             return {
@@ -3758,7 +3659,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         console.log(`Clearing branch note at ${filePath}`);
         
         // Read the current content
-        let content = await fs.readFile(filePath, 'utf-8');
+        let content = await storageReadFile(filePath, 'utf-8');
         
         // Archive the branch note if requested
         if (createArchive) {
@@ -3803,7 +3704,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         // Get all project directories
         let projectDirs = [];
         try {
-          projectDirs = await fs.readdir(branchNotesDir);
+          projectDirs = await storageReaddir(branchNotesDir);
         } catch (error) {
           if (error.code === 'ENOENT') {
             return {
@@ -3824,14 +3725,19 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         
         for (const projectName of projectDirs) {
           const projectPath = path.join(branchNotesDir, projectName);
-          const stat = await fs.stat(projectPath);
+          let stat;
+          try {
+            stat = await storageStat(projectPath);
+          } catch {
+            continue;
+          }
           
           if (!stat.isDirectory()) continue;
           
           projectBranchCounts[projectName] = 0;
           
           try {
-            const branchFiles = await fs.readdir(projectPath);
+            const branchFiles = await storageReaddir(projectPath);
             
             for (const branchFile of branchFiles) {
               if (!branchFile.endsWith('.md')) continue;
@@ -3843,7 +3749,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
               let hasContent = true;
               if (!includeEmpty) {
                 try {
-                  const content = await fs.readFile(branchFilePath, 'utf-8');
+                  const content = await storageReadFile(branchFilePath, 'utf-8');
                   // Check if file has content beyond just header
                   const lines = content.split('\n').filter(line => line.trim());
                   hasContent = lines.length > 1; // More than just header
@@ -3878,7 +3784,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           const withMtime = await Promise.all(
             flat.map(async (e) => {
               try {
-                const st = await fs.stat(e.filePath);
+                const st = await storageStat(e.filePath);
                 return { ...e, mtime: st.mtimeMs };
               } catch {
                 return { ...e, mtime: 0 };
@@ -3976,484 +3882,6 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           ],
         };
       }
-    } else if (name === 'enhanced_branch_survey') {
-      try {
-        const { 
-          currentProject, 
-          includeAnalysis = true, 
-          minCompletenessScore = 0, 
-          detectRelationships = true,
-          semanticAnalysis = true,
-          similarityThreshold = 0.4,
-          conceptualQuery 
-        } = toolArgs;
-        const storageRoot = getStorageRoot();
-        const branchNotesDir = path.join(storageRoot, 'branch_notes');
-        
-        console.log(`Running enhanced branch survey with knowledge archaeology... (semantic: ${semanticAnalysis})`);
-        
-        // Import embeddings functions for semantic search
-        let semanticSearchEnabled = false;
-        let findSimilarDocuments = null;
-        let isModelAvailable = null;
-        
-        if (semanticAnalysis) {
-          try {
-            const embeddingsModule = await import('./embeddings-cpu.js');
-            findSimilarDocuments = embeddingsModule.findSimilarDocuments;
-            isModelAvailable = embeddingsModule.isModelAvailable;
-            semanticSearchEnabled = await isModelAvailable();
-            console.log(`Semantic search available: ${semanticSearchEnabled}`);
-          } catch (error) {
-            console.error(`Semantic search disabled: ${error.message}`);
-            semanticSearchEnabled = false;
-          }
-        }
-        
-        // Get all project directories
-        let projectDirs = [];
-        try {
-          projectDirs = await fs.readdir(branchNotesDir);
-        } catch (error) {
-          if (error.code === 'ENOENT') {
-            return {
-              content: [
-                {
-                  type: 'text',
-                  text: 'No branch notes directory found. Create some branch notes first.',
-                },
-              ],
-            };
-          }
-          throw error;
-        }
-        
-        // Enhanced analysis functions
-        function calculateCompletenessScore(content) {
-          const lines = content.split('\n').filter(line => line.trim());
-          const entries = content.split('## ').filter(Boolean);
-          const wordCount = content.split(/\s+/).length;
-          const hasCommitSeparators = content.includes('COMMIT:');
-          const hasTimestamps = /\d{4}-\d{2}-\d{2}/.test(content);
-          
-          let score = 0;
-          score += Math.min(entries.length * 5, 30); // Up to 30 points for entries
-          score += Math.min(wordCount / 10, 25); // Up to 25 points for content depth
-          score += hasCommitSeparators ? 20 : 0; // 20 points for commit tracking
-          score += hasTimestamps ? 15 : 0; // 15 points for proper timestamps
-          score += lines.length > 10 ? 10 : 0; // 10 points for substantial content
-          
-          return Math.min(score, 100);
-        }
-        
-        function assessProductionReadiness(content) {
-          const lowerContent = content.toLowerCase();
-          const productionIndicators = [
-            'completed', 'deployed', 'merged', 'production', 'released', 'finished',
-            'implemented', 'tested', 'validated', 'approved', 'live'
-          ];
-          const developmentIndicators = [
-            'working on', 'in progress', 'todo', 'draft', 'testing', 'prototype',
-            'experimenting', 'trying', 'investigating', 'planning'
-          ];
-          
-          const prodScore = productionIndicators.filter(word => lowerContent.includes(word)).length;
-          const devScore = developmentIndicators.filter(word => lowerContent.includes(word)).length;
-          
-          if (prodScore > devScore * 1.5) return 'Production';
-          if (devScore > prodScore * 1.5) return 'Development';
-          return 'Mixed';
-        }
-        
-        async function detectRelationshipPatterns(content, branchName, projectName, semanticOptions = {}) {
-          const relationships = [];
-          const lowerContent = content.toLowerCase();
-          const { semanticSearchEnabled, findSimilarDocuments, similarityThreshold, conceptualQuery } = semanticOptions;
-          
-          // Traditional pattern detection (CLIP-1234, JIRA-123, etc.)
-          const ticketMatches = content.match(/[A-Z]+-\d+/g) || [];
-          ticketMatches.forEach(ticket => {
-            relationships.push({
-              type: 'ticket',
-              value: ticket,
-              confidence: 'high'
-            });
-          });
-          
-          // Feature pattern detection
-          const featurePatterns = ['feature', 'enhancement', 'improvement', 'fix', 'bug'];
-          featurePatterns.forEach(pattern => {
-            if (lowerContent.includes(pattern)) {
-              relationships.push({
-                type: 'feature_type',
-                value: pattern,
-                confidence: 'medium'
-              });
-            }
-          });
-          
-          // 🧠 SEMANTIC RELATIONSHIP DETECTION
-          if (semanticSearchEnabled && findSimilarDocuments) {
-            try {
-              console.log(`Detecting semantic relationships for ${branchName}...`);
-              
-              // Use conceptual query or extract key concepts from content
-              const searchQuery = conceptualQuery || extractKeyConceptsFromContent(content);
-              
-              if (searchQuery) {
-                const similarDocs = await findSimilarDocuments(searchQuery, similarityThreshold);
-                
-                similarDocs.forEach(doc => {
-                  if (doc.similarity > similarityThreshold) {
-                    relationships.push({
-                      type: 'semantic_similarity',
-                      value: doc.filename,
-                      confidence: 'semantic',
-                      similarity: doc.similarity,
-                      concept: searchQuery.substring(0, 50) + '...'
-                    });
-                  }
-                });
-                
-                console.log(`Found ${similarDocs.length} semantic relationships for ${branchName}`);
-              }
-            } catch (error) {
-              console.error(`Semantic relationship detection failed for ${branchName}: ${error.message}`);
-            }
-          }
-          
-          return relationships;
-        }
-        
-        function extractKeyConceptsFromContent(content) {
-          // Extract meaningful concepts from branch note content
-          const lines = content.split('\n').filter(line => 
-            line.trim() && 
-            !line.startsWith('#') && 
-            !line.startsWith('---') &&
-            line.length > 10
-          );
-          
-          // Get first substantial line as concept
-          const conceptLine = lines.find(line => line.length > 20);
-          return conceptLine ? conceptLine.substring(0, 100) : null;
-        }
-        
-        // Collect enhanced branch analysis
-        const branchAnalysis = [];
-        const projectStats = {};
-        const globalRelationships = {};
-        
-        for (const projectName of projectDirs) {
-          const projectPath = path.join(branchNotesDir, projectName);
-          const stat = await fs.stat(projectPath);
-          
-          if (!stat.isDirectory()) continue;
-          
-          projectStats[projectName] = {
-            branches: 0,
-            totalCompleteness: 0,
-            productionReady: 0,
-            inDevelopment: 0,
-            averageScore: 0
-          };
-          
-          try {
-            const branchFiles = await fs.readdir(projectPath);
-            
-            for (const branchFile of branchFiles) {
-              if (!branchFile.endsWith('.md')) continue;
-              
-              const branchName = branchFile.replace('.md', '');
-              const branchFilePath = path.join(projectPath, branchFile);
-              
-              try {
-                const content = await fs.readFile(branchFilePath, 'utf-8');
-                const lines = content.split('\n').filter(line => line.trim());
-                
-                if (lines.length <= 1) continue; // Skip empty files
-                
-                const completenessScore = includeAnalysis ? calculateCompletenessScore(content) : 0;
-                const productionReadiness = includeAnalysis ? assessProductionReadiness(content) : 'Unknown';
-                const relationships = detectRelationships ? 
-                  await detectRelationshipPatterns(content, branchName, projectName, {
-                    semanticSearchEnabled,
-                    findSimilarDocuments,
-                    similarityThreshold,
-                    conceptualQuery
-                  }) : [];
-                
-                // Skip if below minimum completeness score
-                if (completenessScore < minCompletenessScore) continue;
-                
-                const analysis = {
-                  projectName,
-                  branchName,
-                  filePath: branchFilePath,
-                  isCurrentProject: currentProject === projectName,
-                  completenessScore,
-                  productionReadiness,
-                  relationships,
-                  entryCount: content.split('## ').filter(Boolean).length,
-                  wordCount: content.split(/\s+/).length,
-                  hasCommitSeparators: content.includes('COMMIT:'),
-                  lastModified: (await fs.stat(branchFilePath)).mtime
-                };
-                
-                branchAnalysis.push(analysis);
-                
-                // Update project stats
-                projectStats[projectName].branches++;
-                projectStats[projectName].totalCompleteness += completenessScore;
-                if (productionReadiness === 'Production') projectStats[projectName].productionReady++;
-                if (productionReadiness === 'Development') projectStats[projectName].inDevelopment++;
-                
-                // Track global relationships
-                relationships.forEach(rel => {
-                  const key = `${rel.type}:${rel.value}`;
-                  if (!globalRelationships[key]) {
-                    globalRelationships[key] = {
-                      type: rel.type,
-                      value: rel.value,
-                      branches: []
-                    };
-                  }
-                  globalRelationships[key].branches.push({
-                    project: projectName,
-                    branch: branchName,
-                    confidence: rel.confidence,
-                    similarity: rel.similarity, // For semantic relationships
-                    concept: rel.concept        // For semantic relationships
-                  });
-                });
-                
-              } catch (error) {
-                console.error(`Error analyzing ${branchFile}:`, error.message);
-              }
-            }
-            
-            // Calculate average score
-            if (projectStats[projectName].branches > 0) {
-              projectStats[projectName].averageScore = Math.round(
-                projectStats[projectName].totalCompleteness / projectStats[projectName].branches
-              );
-            }
-            
-          } catch (error) {
-            console.error(`Error reading project ${projectName}:`, error.message);
-          }
-        }
-        
-        // Sort analysis by completeness score (highest first)
-        branchAnalysis.sort((a, b) => b.completenessScore - a.completenessScore);
-        
-        // Build comprehensive response
-        let response = '# 🔍 Enhanced Branch Survey - Knowledge Archaeology Report\n\n';
-        
-        // Show analysis mode
-        if (semanticSearchEnabled) {
-          response += '🧠 **Semantic-First Analysis** - AI-powered conceptual discovery enabled\n';
-        } else {
-          response += '📝 **Structural Analysis** - Pattern-based discovery (semantic search unavailable)\n';
-        }
-        if (conceptualQuery) {
-          response += `🎯 **Focused on concept**: "${conceptualQuery}"\n`;
-        }
-        response += '\n';
-        
-        // Executive Summary
-        const totalBranches = branchAnalysis.length;
-        const totalProjects = Object.keys(projectStats).length;
-        const avgCompleteness = Math.round(
-          branchAnalysis.reduce((sum, b) => sum + b.completenessScore, 0) / totalBranches
-        );
-        const productionReadyCount = branchAnalysis.filter(b => b.productionReadiness === 'Production').length;
-        
-        response += `## 📊 Executive Summary\n\n`;
-        response += `- **${totalBranches} branches** analyzed across **${totalProjects} projects**\n`;
-        response += `- **Average Completeness Score**: ${avgCompleteness}/100\n`;
-        response += `- **Production Ready**: ${productionReadyCount} branches (${Math.round(productionReadyCount/totalBranches*100)}%)\n\n`;
-        
-        // Project Breakdown
-        response += `## 🏗️ Project Analysis\n\n`;
-        Object.entries(projectStats)
-          .sort(([,a], [,b]) => b.averageScore - a.averageScore)
-          .forEach(([project, stats]) => {
-            const marker = currentProject === project ? ' ⭐ Current' : '';
-            response += `### ${project}${marker}\n`;
-            response += `- **Branches**: ${stats.branches}\n`;
-            response += `- **Avg Completeness**: ${stats.averageScore}/100\n`;
-            response += `- **Production Ready**: ${stats.productionReady} | **In Development**: ${stats.inDevelopment}\n\n`;
-          });
-        
-        // Relationship Analysis
-        if (detectRelationships && Object.keys(globalRelationships).length > 0) {
-          response += `## 🔗 Cross-Branch Relationship Analysis\n\n`;
-          
-          const ticketRels = Object.values(globalRelationships).filter(r => r.type === 'ticket');
-          if (ticketRels.length > 0) {
-            response += `### 🎫 Tickets Found Across Branches\n`;
-            ticketRels.forEach(rel => {
-              if (rel.branches.length > 1) {
-                response += `- **${rel.value}**: Found in ${rel.branches.length} branches\n`;
-                rel.branches.forEach(b => {
-                  response += `  - ${b.project}/${b.branch}\n`;
-                });
-              }
-            });
-            response += '\n';
-          }
-          
-          // 🧠 SEMANTIC RELATIONSHIPS
-          const semanticRels = Object.values(globalRelationships).filter(r => r.type === 'semantic_similarity');
-          if (semanticRels.length > 0) {
-            response += `### 🧠 Semantic Relationships (AI-Discovered)\n`;
-            const topSemanticRels = semanticRels
-              .filter(rel => rel.branches.length > 0)
-              .sort((a, b) => b.branches.length - a.branches.length)
-              .slice(0, 10); // Show top 10 semantic relationships
-            
-            topSemanticRels.forEach(rel => {
-              const branch = rel.branches[0]; // Get first branch for similarity info
-              const similarity = branch.similarity ? (branch.similarity * 100).toFixed(1) : 'N/A';
-              response += `- **${rel.value}** (${similarity}% similarity)\n`;
-              response += `  - Concept: ${branch.concept || 'Related content'}\n`;
-              response += `  - Found in: ${rel.branches.map(b => `${b.project}/${b.branch}`).join(', ')}\n`;
-            });
-            
-            if (semanticRels.length > 10) {
-              response += `- *...and ${semanticRels.length - 10} more semantic relationships*\n`;
-            }
-            
-            response += `\n💡 *Semantic relationships discovered using AI-powered concept analysis*\n\n`;
-          }
-          
-          // Technology stack distribution removed - was based on biased keyword detection
-        }
-        
-        // Detailed Branch Analysis
-        response += `## 📋 Detailed Branch Analysis\n\n`;
-        
-        const highScoreBranches = branchAnalysis.filter(b => b.completenessScore >= 70);
-        if (highScoreBranches.length > 0) {
-          response += `### 🏆 High-Quality Documentation (Score ≥ 70)\n`;
-          highScoreBranches.forEach(branch => {
-            const marker = branch.isCurrentProject ? ' ⭐' : '';
-            response += `- **${branch.projectName}/${branch.branchName}**${marker} - Score: ${branch.completenessScore}/100\n`;
-            response += `  - Status: ${branch.productionReadiness} | Entries: ${branch.entryCount} | Words: ${branch.wordCount}\n`;
-            if (branch.relationships.length > 0) {
-              response += `  - Related: ${branch.relationships.map(r => r.value).join(', ')}\n`;
-            }
-          });
-          response += '\n';
-        }
-        
-        const mediumScoreBranches = branchAnalysis.filter(b => b.completenessScore >= 30 && b.completenessScore < 70);
-        if (mediumScoreBranches.length > 0) {
-          response += `### 📝 Medium Documentation (Score 30-69)\n`;
-          mediumScoreBranches.slice(0, 10).forEach(branch => {
-            const marker = branch.isCurrentProject ? ' ⭐' : '';
-            response += `- **${branch.projectName}/${branch.branchName}**${marker} - Score: ${branch.completenessScore}/100 (${branch.productionReadiness})\n`;
-          });
-          if (mediumScoreBranches.length > 10) {
-            response += `- ... and ${mediumScoreBranches.length - 10} more\n`;
-          }
-          response += '\n';
-        }
-        
-        const lowScoreBranches = branchAnalysis.filter(b => b.completenessScore < 30);
-        if (lowScoreBranches.length > 0) {
-          response += `### ⚠️ Needs Attention (Score < 30)\n`;
-          response += `Found ${lowScoreBranches.length} branches with minimal documentation\n`;
-          lowScoreBranches.slice(0, 5).forEach(branch => {
-            response += `- ${branch.projectName}/${branch.branchName} (Score: ${branch.completenessScore})\n`;
-          });
-          response += '\n';
-        }
-        
-        // Recommendations
-        response += `## 💡 Knowledge Archaeology Recommendations\n\n`;
-        if (productionReadyCount > 0) {
-          response += `1. **Production Consolidation**: ${productionReadyCount} branches contain production-ready work that could be consolidated into main branch documentation\n`;
-        }
-        if (Object.values(globalRelationships).some(r => r.branches.length > 1)) {
-          response += `2. **Cross-Branch Synthesis**: Multiple branches work on related tickets/features - consider consolidating related work\n`;
-        }
-        if (lowScoreBranches.length > 0) {
-          response += `3. **Documentation Enhancement**: ${lowScoreBranches.length} branches need documentation improvement for better knowledge capture\n`;
-        }
-        
-        response += '\n';
-        
-        response += '---\n\n';
-        response += '💡 **Next Steps**: Use findings to improve documentation completeness and production readiness across projects.\n';
-        
-        return {
-          content: [
-            {
-              type: 'text',
-              text: response,
-            },
-          ],
-        };
-      } catch (error) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `Error running enhanced branch survey: ${error.message}`,
-            },
-          ],
-        };
-      }
-    } else if (name === 'construct_project_narrative') {
-      try {
-        const { projectName, branchName = 'main', includeKnowledge = true, includeContext = true, narrativeType = 'full' } = toolArgs;
-        
-        console.log(`Constructing project narrative for project "${projectName}"`);
-        
-        // Get root storage directory for cursor-cortex files
-        const storageRoot = getStorageRoot();
-        
-        // Get branch notes for the project
-        const branchNotes = await getBranchNotesForProject(projectName);
-        console.log(`DEBUG: Branch notes length: ${branchNotes.length} chars`);
-        console.log(`DEBUG: Branch notes preview: ${branchNotes.substring(0, 200)}...`);
-        
-        // Get knowledge documents for the project
-        const knowledgeDocs = includeKnowledge ? await getKnowledgeDocumentsForProject(projectName) : '';
-        console.log(`DEBUG: Knowledge docs length: ${knowledgeDocs.length} chars`);
-        console.log(`DEBUG: Knowledge docs preview: ${knowledgeDocs.substring(0, 200)}...`);
-        
-        // Get context information for the project
-        const contextInfo = includeContext ? await getContextInfoForProject(projectName) : null;
-        console.log(`DEBUG: Context info:`, contextInfo);
-        
-        // Construct the narrative
-        const narrative = constructProjectNarrative(branchNotes, knowledgeDocs, contextInfo);
-        
-        return {
-          content: [
-            {
-              type: 'text',
-              text: narrative,
-            },
-          ],
-        };
-      } catch (error) {
-        console.error(`Error constructing project narrative: ${error.message}`);
-        console.error(`Stack trace: ${error.stack}`);
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `Error constructing project narrative: ${error.message}`,
-            },
-          ],
-        };
-      }
     } else if (name === 'timeline_reconstruction') {
       try {
         const { 
@@ -4489,86 +3917,14 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           ],
         };
       }
-    } else if (name === 'context_sync_guidance') {
-      try {
-        const { syncType, projectName, branchName, timelineData } = toolArgs;
-        
-        console.log(`Context sync guidance for type: ${syncType}, project: ${projectName}`);
-        
-        const guidance = await generateContextSyncGuidance(syncType, projectName, branchName, timelineData);
-        
-        return {
-          content: [
-            {
-              type: 'text',
-              text: guidance,
-            },
-          ],
-        };
-      } catch (error) {
-        console.error(`Error generating context sync guidance: ${error.message}`);
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `Error generating context sync guidance: ${error.message}`,
-            },
-          ],
-        };
-      }
-    } else if (name === 'analyze_documentation_gaps') {
-      try {
-        const { 
-          folderPath, 
-          projectName, 
-          includeTests = false, 
-          includeNodeModules = false, 
-          maxDepth = 5, 
-          fileExtensions = 'js,ts,py,md,json,yml,yaml',
-          createChecklist = true
-        } = toolArgs;
-        
-        console.log(`Analyzing documentation gaps for folder: ${folderPath}, project: ${projectName}`);
-        
-        const analysis = await analyzeDocumentationGaps(
-          folderPath, 
-          projectName, 
-          includeTests, 
-          includeNodeModules, 
-          maxDepth, 
-          fileExtensions.split(','),
-          createChecklist
-        );
-        
-        return {
-          content: [
-            {
-              type: 'text',
-              text: analysis,
-            },
-          ],
-        };
-      } catch (error) {
-        console.error(`Error analyzing documentation gaps: ${error.message}`);
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `Error analyzing documentation gaps: ${error.message}`,
-            },
-          ],
-        };
-      }
     } else if (name === 'comprehensive_knowledge_search') {
       try {
         const { 
           searchTerm, 
           semanticSearch = true, 
-          similarityThreshold = 0.4, 
-          includeArchives = true, 
-          maxResults = 25, 
+          similarityThreshold = 0.55, 
+          includeArchives = false, 
+          maxResults = 10, 
           fileTypes = 'all', 
           projectName 
         } = toolArgs;
@@ -4588,6 +3944,19 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           }
         }
 
+        // Multi-token text match: prefer phrase, else require all tokens (len>2)
+        const queryTokens = String(searchTerm)
+          .toLowerCase()
+          .split(/[^a-z0-9_-]+/)
+          .filter((t) => t.length > 2);
+        function textMatchesContent(content) {
+          const lower = content.toLowerCase();
+          const phrase = String(searchTerm).toLowerCase().trim();
+          if (phrase && lower.includes(phrase)) return true;
+          if (queryTokens.length === 0) return lower.includes(phrase);
+          return queryTokens.every((t) => lower.includes(t));
+        }
+
         let response = `# 🔍 Comprehensive Knowledge Search\n\n`;
         response += `**Query**: "${searchTerm}"\n`;
         response += `**Search Mode**: ${semanticSearchEnabled ? '🧠 Semantic-First (AI-powered concept discovery)' : '📝 Text-based (keyword matching)'}\n`;
@@ -4596,7 +3965,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         response += `**Include Archives**: ${includeArchives}\n\n`;
 
         const results = [];
-        const cortexDir = path.join(os.homedir(), '.cursor-cortex');
+        const cortexDir = getStorageRoot();
 
         // Helper function to search using stored embeddings
         async function searchWithStoredEmbeddings(projectKey, type, basePath) {
@@ -4607,7 +3976,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
               searchTerm,
               projectKey,
               similarityThreshold,
-              maxResults
+              Math.max(maxResults * 3, maxResults)
             );
             
             const semanticResults = [];
@@ -4633,7 +4002,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
                 }
                 
                 if (docPath) {
-                  const content = await fs.readFile(docPath, 'utf8');
+                  const content = await storageReadFile(docPath, 'utf8');
                   const preview = content.split('\n').slice(0, 10).filter(line => line.trim()).join('\n').substring(0, 300);
                   
                   semanticResults.push({
@@ -4663,7 +4032,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           const textResults = [];
           
           try {
-            const files = await fs.readdir(directory, { withFileTypes: true });
+            const files = await storageReaddir(directory, { withFileTypes: true });
             
             for (const file of files) {
               const filePath = path.join(directory, file.name);
@@ -4676,18 +4045,21 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
                 }
               } else if (file.isFile() && filePattern.test(file.name)) {
                 try {
-                  const content = await fs.readFile(filePath, 'utf8');
-                  const lowerContent = content.toLowerCase();
-                  const lowerQuery = searchTerm.toLowerCase();
+                  const content = await storageReadFile(filePath, 'utf8');
                   
-                  if (lowerContent.includes(lowerQuery)) {
+                  if (textMatchesContent(content)) {
                     // Extract context around match
                     const lines = content.split('\n');
                     let matchLine = -1;
+                    const lowerQuery = String(searchTerm).toLowerCase().trim();
                     
-                    // Find the line with the match
+                    // Find the line with the match (phrase or any query token)
                     for (let i = 0; i < lines.length; i++) {
-                      if (lines[i].toLowerCase().includes(lowerQuery)) {
+                      const ll = lines[i].toLowerCase();
+                      if (
+                        (lowerQuery && ll.includes(lowerQuery)) ||
+                        queryTokens.some((t) => ll.includes(t))
+                      ) {
                         matchLine = i;
                         break;
                       }
@@ -4704,7 +4076,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
                     }
                     
                     const preview = contextLines.join('\n').substring(0, 300);
-                    const projectMatch = filePath.match(/\.cursor-cortex[\/\\]([^\/\\]+)[\/\\]/);
+                    const projectMatch = filePath.match(/\.(?:local-cortex|cursor-cortex)[\/\\](?:knowledge|branch_notes|context|embeddings)[\/\\]([^\/\\]+)[\/\\]/);
                     const detectedProject = projectMatch ? projectMatch[1] : 'unknown';
                     
                     textResults.push({
@@ -4740,7 +4112,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
             projects = [projectName];
           } else {
             try {
-              const dirs = await fs.readdir(knowledgeRoot);
+              const dirs = await storageReaddir(knowledgeRoot);
               projects = dirs.filter(dir => !dir.startsWith('.'));
             } catch (error) {
               projects = [];
@@ -4775,7 +4147,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
             projects = [projectName];
           } else {
             try {
-              const dirs = await fs.readdir(branchNotesRoot);
+              const dirs = await storageReaddir(branchNotesRoot);
               projects = dirs.filter(dir => !dir.startsWith('.'));
             } catch (error) {
               projects = [];
@@ -4811,7 +4183,7 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
             projects = [projectName];
           } else {
             try {
-              const dirs = await fs.readdir(contextRoot);
+              const dirs = await storageReaddir(contextRoot);
               projects = dirs.filter(dir => !dir.startsWith('.'));
             } catch (error) {
               projects = [];
@@ -4859,14 +4231,19 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
           }
         }
 
-        // Sort results by relevance (semantic score first, then text matches)
+        // Sort: project match boost → semantic score → text wordCount
         results.sort((a, b) => {
+          if (projectName) {
+            const aLocal = a.project === projectName || String(a.project).endsWith(projectName) ? 1 : 0;
+            const bLocal = b.project === projectName || String(b.project).endsWith(projectName) ? 1 : 0;
+            if (aLocal !== bLocal) return bLocal - aLocal;
+          }
           if (a.matchType === 'semantic' && b.matchType === 'semantic') {
             return b.semanticScore - a.semanticScore;
           }
           if (a.matchType === 'semantic' && b.matchType === 'text') return -1;
           if (a.matchType === 'text' && b.matchType === 'semantic') return 1;
-          return b.wordCount - a.wordCount; // Prefer more detailed content for text matches
+          return b.wordCount - a.wordCount;
         });
 
         // Limit results
@@ -4937,44 +4314,6 @@ ${knowledgeItems.split('\n').map(item => `- [ ] ${item}`).join('\n')}` : `### Kn
         };
       }
 
-    } else if (name === 'migrate_context_files') {
-      try {
-        const { 
-          projectName, 
-          dryRun = true, 
-          createBackup = true, 
-          migrationStrategy = 'main-to-project' 
-        } = toolArgs;
-        
-        console.log(`Migrating context files for project: ${projectName}, dryRun: ${dryRun}`);
-        
-        const migration = await migrateContextFiles(
-          projectName, 
-          dryRun, 
-          createBackup, 
-          migrationStrategy
-        );
-        
-        return {
-          content: [
-            {
-              type: 'text',
-              text: migration,
-            },
-          ],
-        };
-      } catch (error) {
-        console.error(`Error migrating context files: ${error.message}`);
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `Error migrating context files: ${error.message}`,
-            },
-          ],
-        };
-      }
     } else if (name === 'request_critical_thinking_space') {
       try {
         const { topic, projectName, context = '', analysisId } = toolArgs;
@@ -5065,7 +4404,7 @@ This analysis requires completion of all six perspectives before final decision:
 **Topic:** ${topic}  
 **Project:** ${projectName}
 
-📁 Workspace: ~/.cursor-cortex/critical_thinking/${projectName}/${id}/
+📁 Workspace: ~/.local-cortex/critical_thinking/${projectName}/${id}/
 
 🎯 **Next Steps:**
 1. Use check_critical_thinking_status to see what perspectives are needed
@@ -5098,7 +4437,7 @@ This analysis requires completion of all six perspectives before final decision:
         const semaphorePath = path.join(analysisDir, 'semaphore.json');
         
         try {
-          const semaphoreContent = await fs.readFile(semaphorePath, 'utf8');
+          const semaphoreContent = await storageReadFile(semaphorePath, 'utf8');
           const semaphore = JSON.parse(semaphoreContent);
           
           const perspectiveNames = {
@@ -5241,7 +4580,7 @@ ${missing.length > 0 ?
         // Read and update semaphore to track guidance request
         let semaphore;
         try {
-          const semaphoreContent = await fs.readFile(semaphorePath, 'utf8');
+          const semaphoreContent = await storageReadFile(semaphorePath, 'utf8');
           semaphore = JSON.parse(semaphoreContent);
         } catch (error) {
           if (error.code === 'ENOENT') {
@@ -5381,7 +4720,7 @@ Before analyzing, focus on:
         
         try {
           // Read and update semaphore
-          const semaphoreContent = await fs.readFile(semaphorePath, 'utf8');
+          const semaphoreContent = await storageReadFile(semaphorePath, 'utf8');
           const semaphore = JSON.parse(semaphoreContent);
           
           // Check if perspective already completed
@@ -5548,7 +4887,7 @@ Use check_critical_thinking_status to see detailed progress.`;
         
         try {
           // Read and validate semaphore
-          const semaphoreContent = await fs.readFile(semaphorePath, 'utf8');
+          const semaphoreContent = await storageReadFile(semaphorePath, 'utf8');
           const semaphore = JSON.parse(semaphoreContent);
           
           // Check if all perspectives are complete
@@ -5595,7 +4934,7 @@ Complete all perspectives first using add_perspective, then return for synthesis
           
           for (const hatFile of perspectiveFiles) {
             try {
-              const content = await fs.readFile(path.join(analysisDir, `${hatFile}.md`), 'utf8');
+              const content = await storageReadFile(path.join(analysisDir, `${hatFile}.md`), 'utf8');
               perspectives[hatFile] = content;
             } catch (error) {
               console.error(`Warning: Could not read ${hatFile}.md: ${error.message}`);
@@ -5695,7 +5034,7 @@ ${perspectivesSummary}
         
         try {
           // Read and update semaphore to track guidance request
-          const semaphoreContent = await fs.readFile(semaphorePath, 'utf8');
+          const semaphoreContent = await storageReadFile(semaphorePath, 'utf8');
           const semaphore = JSON.parse(semaphoreContent);
           
           // Check if synthesis space was requested
@@ -5798,7 +5137,7 @@ You must call request_synthesis_space first to load all perspectives into synthe
         
         try {
           // Read and update semaphore
-          const semaphoreContent = await fs.readFile(semaphorePath, 'utf8');
+          const semaphoreContent = await storageReadFile(semaphorePath, 'utf8');
           const semaphore = JSON.parse(semaphoreContent);
           
           // Check if step already completed
@@ -5982,7 +5321,7 @@ Use check_critical_thinking_status to see detailed progress.`;
           // Get all projects by scanning project subdirectories
           const contextDir = path.join(storageRoot, 'context');
           try {
-            const projectDirs = await fs.readdir(contextDir);
+            const projectDirs = await storageReaddir(contextDir);
             const projectSet = new Set();
             for (const dir of projectDirs) {
               const dirPath = path.join(contextDir, dir);
@@ -5999,7 +5338,7 @@ Use check_critical_thinking_status to see detailed progress.`;
           // Also check branch notes directory
           const branchNotesDir = path.join(storageRoot, 'branch_notes');
           try {
-            const projectDirs = await fs.readdir(branchNotesDir);
+            const projectDirs = await storageReaddir(branchNotesDir);
             const projectSet = new Set(projectsToInclude);
             for (const dir of projectDirs) {
               const dirPath = path.join(branchNotesDir, dir);
@@ -6037,12 +5376,12 @@ Use check_critical_thinking_status to see detailed progress.`;
           if (includeTypes.includes('branch-notes')) {
             const branchNotesProjectDir = path.join(storageRoot, 'branch_notes', projectName);
             try {
-              const files = await fs.readdir(branchNotesProjectDir);
+              const files = await storageReaddir(branchNotesProjectDir);
               for (const file of files) {
                 if (file.endsWith('.md')) {
                   const branchName = file.replace('.md', '');
                   if (!includeBranches || includeBranches.includes(branchName)) {
-                    const content = await fs.readFile(path.join(branchNotesProjectDir, file), 'utf8');
+                    const content = await storageReadFile(path.join(branchNotesProjectDir, file), 'utf8');
                     zip.addFile(`branch_notes/${projectName}/${file}`, Buffer.from(content, 'utf8'));
                     metadata.projects[projectName].branches.push(branchName);
                   }
@@ -6060,11 +5399,11 @@ Use check_critical_thinking_status to see detailed progress.`;
           if (includeTypes.includes('context')) {
             const contextProjectDir = path.join(storageRoot, 'context', projectName);
             try {
-              const files = await fs.readdir(contextProjectDir);
+              const files = await storageReaddir(contextProjectDir);
               let contextFileCount = 0;
               for (const file of files) {
                 if (file.endsWith('.md')) {
-                  const content = await fs.readFile(path.join(contextProjectDir, file), 'utf8');
+                  const content = await storageReadFile(path.join(contextProjectDir, file), 'utf8');
                   zip.addFile(`context/${projectName}/${file}`, Buffer.from(content, 'utf8'));
                   contextFileCount++;
                 }
@@ -6081,11 +5420,11 @@ Use check_critical_thinking_status to see detailed progress.`;
           if (includeTypes.includes('tacit-knowledge')) {
             const knowledgeProjectDir = path.join(storageRoot, 'knowledge', projectName);
             try {
-              const files = await fs.readdir(knowledgeProjectDir);
+              const files = await storageReaddir(knowledgeProjectDir);
               let knowledgeFileCount = 0;
               for (const file of files) {
                 if (file.endsWith('.md')) {
-                  const content = await fs.readFile(path.join(knowledgeProjectDir, file), 'utf8');
+                  const content = await storageReadFile(path.join(knowledgeProjectDir, file), 'utf8');
                   zip.addFile(`knowledge/${projectName}/${file}`, Buffer.from(content, 'utf8'));
                   knowledgeFileCount++;
                 }
@@ -6102,10 +5441,10 @@ Use check_critical_thinking_status to see detailed progress.`;
           if (includeTypes.includes('checklists')) {
             const checklistsDir = path.join(storageRoot, 'checklists', projectName);
             try {
-              const files = await fs.readdir(checklistsDir);
+              const files = await storageReaddir(checklistsDir);
               for (const file of files) {
                 if (file.endsWith('.json')) {
-                  const content = await fs.readFile(path.join(checklistsDir, file), 'utf8');
+                  const content = await storageReadFile(path.join(checklistsDir, file), 'utf8');
                   zip.addFile(`checklists/${projectName}/${file}`, Buffer.from(content, 'utf8'));
                 }
               }
@@ -6121,10 +5460,10 @@ Use check_critical_thinking_status to see detailed progress.`;
           if (includeTypes.includes('embeddings')) {
             const embeddingsDir = path.join(storageRoot, 'embeddings', projectName);
             try {
-              const files = await fs.readdir(embeddingsDir);
+              const files = await storageReaddir(embeddingsDir);
               for (const file of files) {
                 if (file.endsWith('.json')) {
-                  const content = await fs.readFile(path.join(embeddingsDir, file), 'utf8');
+                  const content = await storageReadFile(path.join(embeddingsDir, file), 'utf8');
                   zip.addFile(`embeddings/${projectName}/${file}`, Buffer.from(content, 'utf8'));
                 }
               }
@@ -6283,12 +5622,12 @@ ${Object.entries(metadata.projects).map(([project, data]) =>
           for (const dataType of dataTypes) {
             const dataDir = path.join(storageRoot, dataType);
             try {
-              const files = await fs.readdir(dataDir, { recursive: true });
+              const files = await storageReaddir(dataDir, { recursive: true });
               for (const file of files) {
                 const filePath = path.join(dataDir, file);
                 const stats = await fs.stat(filePath);
                 if (stats.isFile()) {
-                  const content = await fs.readFile(filePath, 'utf8');
+                  const content = await storageReadFile(filePath, 'utf8');
                   backupZip.addFile(`${dataType}/${file}`, Buffer.from(content, 'utf8'));
                 }
               }
@@ -6323,7 +5662,7 @@ ${Object.entries(metadata.projects).map(([project, data]) =>
           const targetPath = path.join(storageRoot, entry.entryName);
           const incoming = entry.getData().toString('utf8');
           try {
-            const existing = await fs.readFile(targetPath, 'utf8');
+            const existing = await storageReadFile(targetPath, 'utf8');
             if (contentsEqual(existing, incoming, entry.entryName)) {
               analysis.identical.push(entry.entryName);
             } else {
@@ -6396,7 +5735,7 @@ ${Object.entries(metadata.projects || {}).map(([project, data]) =>
           // Check if file exists
           let existingContent = null;
           try {
-            existingContent = await fs.readFile(targetPath, 'utf8');
+            existingContent = await storageReadFile(targetPath, 'utf8');
           } catch (error) {
             // File doesn't exist
           }
@@ -6530,521 +5869,6 @@ Run semantic search tools to update embeddings for new content.`,
 });
 
 // =============================================================================
-// NARRATIVE CONSTRUCTION ENGINE (Phase 2.1)
-// Knowledge Archaeology & Reality Sync Engine
-// =============================================================================
-
-/**
- * Constructs cohesive narratives from scattered technical details
- * Part of Knowledge Archaeology & Reality Sync Engine
- */
-function constructProjectNarrative(branchNotes, knowledgeDocs, contextInfo) {
-  try {
-    const narrative = {
-      projectSummary: generateProjectSummary(branchNotes, knowledgeDocs, contextInfo),
-      timeline: constructTimeline(branchNotes),
-      technicalJourney: constructTechnicalJourney(branchNotes, knowledgeDocs),
-      keyDecisions: identifyKeyDecisions(branchNotes, knowledgeDocs)
-    };
-    
-    return formatNarrativeOutput(narrative);
-  } catch (error) {
-    return `❌ Narrative Construction Error: ${error.message}`;
-  }
-}
-
-/**
- * Generate factual project summary from actual content
- */
-function generateProjectSummary(branchNotes, knowledgeDocs, contextInfo) {
-  const branchNoteLines = branchNotes.split('\n').length;
-  const branchNoteWords = branchNotes.split(/\s+/).length;
-  const knowledgeDocLines = knowledgeDocs.split('\n').length;
-  const knowledgeDocWords = knowledgeDocs.split(/\s+/).length;
-  
-  // Count actual entries and commits
-  const entries = branchNotes.split('## ').filter(section => 
-    !section.includes('COMMIT:') && section.trim().length > 10
-  ).length;
-  
-  const commits = (branchNotes.match(/COMMIT:/g) || []).length;
-  
-  return {
-    title: contextInfo?.title || 'Technical Project',
-    description: contextInfo?.description || 'No description available',
-    relatedProjects: contextInfo?.rawContent?.match(/## Related Projects\s*\n([\s\S]*?)(?:\n##|$)/)?.[1]
-      ?.split('\n')
-      .filter(line => line.trim().startsWith('-'))
-      .map(line => line.replace(/^-\s*/, '').trim()) || [],
-    contentStats: {
-      branchNoteLines,
-      branchNoteWords,
-      knowledgeDocLines, 
-      knowledgeDocWords,
-      totalEntries: entries,
-      totalCommits: commits
-    }
-  };
-}
-
-/**
- * Constructs chronological timeline from branch notes and commits
- */
-function constructTimeline(branchNotes) {
-  const events = [];
-  
-  // ENHANCED: Extract commit separators with dates - more flexible pattern matching
-  const commitPattern = /(?:^|\n)---\n.*?COMMIT:\s*([a-f0-9]{7,})\s*\|\s*(.+?)(?:\n|$)/gm;
-  let match;
-  
-  while ((match = commitPattern.exec(branchNotes)) !== null) {
-    const [, hash, timestamp] = match;
-    events.push({
-      type: 'commit',
-      date: timestamp.trim(),
-      hash: hash,
-      significance: 'high'
-    });
-  }
-  
-  // ENHANCED: Extract timestamped entries (our format: ## 2025-06-15 20:48:18)
-  const timestampPattern = /^## (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})$/gm;
-  while ((match = timestampPattern.exec(branchNotes)) !== null) {
-    const timestamp = match[1];
-    events.push({
-      type: 'entry',
-      date: timestamp,
-      significance: 'medium'
-    });
-  }
-  
-  // ENHANCED: Extract major milestones from headings (more inclusive)
-  const milestonePattern = /^## (.+?)$/gm;
-  while ((match = milestonePattern.exec(branchNotes)) !== null) {
-    const milestone = match[1];
-    if (!milestone.includes('COMMIT:') && !milestone.match(/\d{4}-\d{2}-\d{2}/) && milestone.length > 3) {
-      events.push({
-        type: 'milestone',
-        description: milestone,
-        significance: 'medium'
-      });
-    }
-  }
-  
-  // ENHANCED: Extract phase indicators
-  const phasePattern = /(?:^|\n)(Phase \d+\.?\d*[^:\n]*)/gm;
-  while ((match = phasePattern.exec(branchNotes)) !== null) {
-    const phase = match[1];
-    events.push({
-      type: 'phase',
-      description: phase,
-      significance: 'high'
-    });
-  }
-  
-  // Sort by date where available
-  events.sort((a, b) => {
-    if (a.date && b.date) {
-      const dateA = new Date(a.date);
-      const dateB = new Date(b.date);
-      if (!isNaN(dateA) && !isNaN(dateB)) {
-        return dateA - dateB;
-      }
-    }
-    return 0;
-  });
-  
-  return events;
-}
-
-/**
- * Traces the technical evolution and key architectural decisions
- */
-function constructTechnicalJourney(branchNotes, knowledgeDocs) {
-  const journey = {
-    architecturalEvolution: [],
-    technologyChoices: [],
-    problemSolving: [],
-    technicalDebt: [],
-    crossReferences: []
-  };
-  
-  const content = branchNotes + '\n' + knowledgeDocs;
-  const lowerContent = content.toLowerCase();
-  
-  // Enhanced architectural pattern analysis with web exploration
-  const archPatterns = [
-    'microservices', 'monolith', 'api', 'database', 'cache', 'queue',
-    'docker', 'kubernetes', 'serverless', 'event-driven', 'mcp', 'node.js',
-    'react', 'vue', 'angular', 'typescript', 'javascript', 'python', 'java',
-    'mongodb', 'postgres', 'mysql', 'redis', 'elasticsearch', 'kafka'
-  ];
-  
-  archPatterns.forEach(pattern => {
-    if (lowerContent.includes(pattern)) {
-      const contexts = extractContextAroundKeyword(content, pattern, 150);
-      if (contexts.length > 0) {
-        // Determine impact based on context richness and connections
-        const impact = contexts.length > 3 ? 'high' : contexts.length > 1 ? 'medium' : 'low';
-        journey.architecturalEvolution.push({
-          technology: pattern,
-          contexts: contexts,
-          impact: impact,
-          references: contexts.length
-        });
-      }
-    }
-  });
-  
-  // Enhanced problem-solution web exploration
-  const problemSolutionPairs = extractProblemSolutionPairs(content);
-  journey.problemSolving = problemSolutionPairs;
-  
-  // Extract cross-references and relationships
-  const crossRefs = extractCrossReferences(content);
-  journey.crossReferences = crossRefs;
-  
-  // Extract technology evolution timeline
-  const techEvolution = extractTechnologyEvolution(content);
-  journey.technologyChoices = techEvolution;
-  
-  return journey;
-}
-
-/**
- * Extract problem-solution pairs with web-like relationship analysis
- */
-function extractProblemSolutionPairs(content) {
-  const pairs = [];
-  const sections = content.split(/\n## /);
-  
-  sections.forEach(section => {
-    const problemIndicators = ['issue', 'problem', 'bug', 'error', 'challenge', 'limitation', 'difficulty'];
-    const solutionIndicators = ['solved', 'fixed', 'implemented', 'resolved', 'approach', 'solution', 'workaround'];
-    
-    const hasProblem = problemIndicators.some(indicator => 
-      section.toLowerCase().includes(indicator)
-    );
-    const hasSolution = solutionIndicators.some(indicator => 
-      section.toLowerCase().includes(indicator)
-    );
-    
-    if (hasProblem && hasSolution) {
-      pairs.push({
-        context: section.substring(0, 300) + '...',
-        type: 'resolved',
-        significance: 'high',
-        sectionTitle: section.split('\n')[0]
-      });
-    } else if (hasProblem) {
-      pairs.push({
-        context: section.substring(0, 200) + '...',
-        type: 'identified',
-        significance: 'medium',
-        sectionTitle: section.split('\n')[0]
-      });
-    }
-  });
-  
-  return pairs;
-}
-
-/**
- * Extract cross-references and relationship patterns
- */
-function extractCrossReferences(content) {
-  const refs = [];
-  
-  // Look for explicit cross-references
-  const refPatterns = [
-    /see also (.+?)(?:\.|$|,)/gi,
-    /related to (.+?)(?:\.|$|,)/gi,
-    /builds on (.+?)(?:\.|$|,)/gi,
-    /extends (.+?)(?:\.|$|,)/gi,
-    /depends on (.+?)(?:\.|$|,)/gi
-  ];
-  
-  refPatterns.forEach(pattern => {
-    let match;
-    while ((match = pattern.exec(content)) !== null) {
-      refs.push({
-        type: 'explicit',
-        reference: match[1].trim(),
-        context: match[0]
-      });
-    }
-  });
-  
-  // Look for implicit connections (shared keywords in different sections)
-  const sections = content.split(/\n## /);
-  const keywords = ['implementation', 'testing', 'deployment', 'architecture', 'design'];
-  
-  keywords.forEach(keyword => {
-    const sectionsWithKeyword = sections.filter(section => 
-      section.toLowerCase().includes(keyword)
-    ).length;
-    
-    if (sectionsWithKeyword > 1) {
-      refs.push({
-        type: 'implicit',
-        keyword: keyword,
-        connections: sectionsWithKeyword
-      });
-    }
-  });
-  
-  return refs;
-}
-
-/**
- * Extract technology evolution and choices timeline
- */
-function extractTechnologyEvolution(content) {
-  const evolution = [];
-  const techKeywords = ['chose', 'selected', 'decided', 'switched', 'migrated', 'adopted'];
-  
-  techKeywords.forEach(keyword => {
-    const contexts = extractContextAroundKeyword(content, keyword, 120);
-    contexts.forEach(context => {
-      evolution.push({
-        decision: context,
-        type: 'technology_choice',
-        confidence: 'medium'
-      });
-    });
-  });
-  
-  return evolution;
-}
-
-
-
-/**
- * Identifies and contextualizes key technical decisions
- */
-function identifyKeyDecisions(branchNotes, knowledgeDocs) {
-  const decisions = [];
-  
-  const content = branchNotes + '\n' + knowledgeDocs;
-  
-  // Look for decision patterns
-  const decisionPatterns = [
-    /decided to (.+?)(?:\.|$)/gi,
-    /chose (.+?) because (.+?)(?:\.|$)/gi,
-    /approach[ed]? (.+?) by (.+?)(?:\.|$)/gi,
-    /implemented (.+?) to (.+?)(?:\.|$)/gi
-  ];
-  
-  decisionPatterns.forEach(pattern => {
-    let match;
-    while ((match = pattern.exec(content)) !== null) {
-      decisions.push({
-        decision: match[1],
-        reasoning: match[2] || 'Not explicitly stated',
-        context: match[0],
-        significance: 'medium'
-      });
-    }
-  });
-  
-  return decisions;
-}
-
-
-
-
-
-
-
-/**
- * Extracts relevant context around keywords for analysis
- */
-function extractContextAroundKeyword(content, keyword, contextLength = 100) {
-  const contexts = [];
-  const regex = new RegExp(`(.{0,${contextLength}}\\b${keyword}\\b.{0,${contextLength}})`, 'gi');
-  let match;
-  
-  while ((match = regex.exec(content)) !== null) {
-    const context = match[1].trim();
-    if (context.length > keyword.length + 10) { // Ensure meaningful context
-      contexts.push(context);
-    }
-  }
-  
-  return contexts.slice(0, 3); // Limit to most relevant matches
-}
-
-/**
- * Formats narrative components into readable output
- */
-function formatNarrativeOutput(narrative) {
-  let output = '# 📖 Project Narrative - Knowledge Archaeology Report\n\n';
-  
-  // Project Summary
-  if (narrative.projectSummary) {
-    output += '## 📊 Project Summary\n\n';
-    output += `**Title:** ${narrative.projectSummary.title}\n`;
-    output += `**Description:** ${narrative.projectSummary.description}\n\n`;
-    
-    if (narrative.projectSummary.relatedProjects.length > 0) {
-      output += '**Related Projects:**\n';
-      narrative.projectSummary.relatedProjects.forEach(project => {
-        output += `- ${project}\n`;
-      });
-      output += '\n';
-    }
-    
-    output += '**Content Statistics:**\n';
-    const stats = narrative.projectSummary.contentStats;
-    output += `- Branch Notes: ${stats.totalEntries} entries, ${stats.branchNoteLines} lines, ${stats.branchNoteWords} words\n`;
-    output += `- Knowledge Docs: ${stats.knowledgeDocLines} lines, ${stats.knowledgeDocWords} words\n`;
-    output += `- Commits Tracked: ${stats.totalCommits}\n\n`;
-  }
-  
-  // Timeline
-  if (narrative.timeline && narrative.timeline.length > 0) {
-    output += '## ⏰ Project Timeline\n\n';
-    narrative.timeline.forEach(event => {
-      if (event.type === 'commit') {
-        output += `- **${event.date}** - Commit ${event.hash}\n`;
-      } else if (event.type === 'milestone') {
-        output += `- **Milestone:** ${event.description}\n`;
-      } else if (event.type === 'phase') {
-        output += `- **${event.description}**\n`;
-      }
-    });
-    output += '\n';
-  }
-  
-  // Technical Journey
-  if (narrative.technicalJourney) {
-    output += '## 🛠️ Technical Stack & Evolution\n\n';
-    
-    if (narrative.technicalJourney.architecturalEvolution.length > 0) {
-      output += '### Technologies Used\n';
-      narrative.technicalJourney.architecturalEvolution
-        .sort((a, b) => b.references - a.references)
-        .slice(0, 10)
-        .forEach(tech => {
-          output += `- **${tech.technology}**: ${tech.references} references\n`;
-        });
-      output += '\n';
-    }
-    
-    if (narrative.technicalJourney.problemSolving.length > 0) {
-      output += '### Problem-Solution Patterns\n';
-      narrative.technicalJourney.problemSolving.slice(0, 3).forEach(problem => {
-        output += `- ${problem.context.substring(0, 150)}...\n`;
-      });
-      output += '\n';
-    }
-  }
-  
-  // Key Decisions
-  if (narrative.keyDecisions && narrative.keyDecisions.length > 0) {
-    output += '## 🔑 Key Technical Decisions\n\n';
-    narrative.keyDecisions.slice(0, 5).forEach(decision => {
-      output += `- **Decision:** ${decision.decision}\n`;
-      if (decision.reasoning && decision.reasoning !== 'Not explicitly stated') {
-        output += `  - **Reasoning:** ${decision.reasoning}\n`;
-      }
-    });
-    output += '\n';
-  }
-  
-  output += '---\n\n';
-  output += '💡 **Generated by Cursor-Cortex Knowledge Archaeology Engine**\n';
-  output += '*This narrative organizes scattered documentation into a coherent overview.*\n';
-  
-  return output;
-}
-
-async function getBranchNotesForProject(projectName) {
-  const storageRoot = path.join(os.homedir(), '.cursor-cortex');
-  const branchNotesDir = path.join(storageRoot, 'branch_notes', projectName);
-  
-  let allBranchNotes = '';
-  
-  const branchFiles = await fs.readdir(branchNotesDir);
-  
-  for (const branchFile of branchFiles) {
-    if (branchFile.endsWith('.md')) {
-      const branchPath = path.join(branchNotesDir, branchFile);
-      const content = await fs.readFile(branchPath, 'utf-8');
-      allBranchNotes += `\n\n=== BRANCH: ${branchFile.replace('.md', '')} ===\n\n`;
-      allBranchNotes += content;
-    }
-  }
-  
-  return allBranchNotes;
-}
-
-async function getKnowledgeDocumentsForProject(projectName) {
-  const storageRoot = path.join(os.homedir(), '.cursor-cortex');
-  const knowledgeDir = path.join(storageRoot, 'knowledge', projectName);
-  
-  let allKnowledgeDocs = '';
-  
-  try {
-    const knowledgeFiles = await fs.readdir(knowledgeDir);
-    
-    for (const knowledgeFile of knowledgeFiles) {
-      if (knowledgeFile.endsWith('.md')) {
-        const knowledgePath = path.join(knowledgeDir, knowledgeFile);
-        const content = await fs.readFile(knowledgePath, 'utf-8');
-        allKnowledgeDocs += `\n\n=== KNOWLEDGE: ${knowledgeFile.replace('.md', '')} ===\n\n`;
-        allKnowledgeDocs += content;
-      }
-    }
-  } catch (error) {
-    console.log(`No knowledge documents found for project ${projectName}: ${error.message}`);
-    // Return empty string instead of throwing for knowledge docs (they're optional)
-  }
-  
-  return allKnowledgeDocs;
-}
-
-async function getContextInfoForProject(projectName) {
-  try {
-    const storageRoot = path.join(os.homedir(), '.cursor-cortex');
-    const contextDir = path.join(storageRoot, 'context', projectName);
-    
-    try {
-      const contextFiles = await fs.readdir(contextDir);
-      
-      // Look for main context file or use first available
-      let contextFile = contextFiles.find(f => f.includes('main') || f.includes('master')) || contextFiles[0];
-      
-      if (contextFile && contextFile.endsWith('.md')) {
-        const contextPath = path.join(contextDir, contextFile);
-        const content = await fs.readFile(contextPath, 'utf-8');
-        
-        // Parse context file for structured info
-        const titleMatch = content.match(/^# (.+)$/m);
-        const descMatch = content.match(/## Description\s*\n\n(.+?)(?:\n##|$)/s);
-        
-        return {
-          title: titleMatch ? titleMatch[1] : projectName,
-          description: descMatch ? descMatch[1].trim() : 'No description available',
-          rawContent: content
-        };
-      }
-    } catch (error) {
-      console.log(`No context files found for project ${projectName}: ${error.message}`);
-    }
-    
-    return {
-      title: projectName,
-      description: 'No context information available',
-      rawContent: ''
-    };
-  } catch (error) {
-    console.error(`Error getting context info for ${projectName}: ${error.message}`);
-    return null;
-  }
-}
-
-// =============================================================================
 // TIMELINE RECONSTRUCTION TOOL (Phase 2.2)
 // Knowledge Archaeology & Reality Sync Engine
 // =============================================================================
@@ -7084,7 +5908,7 @@ function extractEntryTitle(content) {
  * Pure data extraction - now optimized for titles-only output to improve performance
  */
 async function reconstructTimeline(projectName, branchName, dateRange, includeCommits, includeEntries, showFullTimeline) {
-  const storageRoot = path.join(os.homedir(), '.cursor-cortex');
+  const storageRoot = getStorageRoot();
   const timelineEvents = [];
   
   // Smart date filtering with shortcuts and defaults
@@ -7157,7 +5981,7 @@ async function reconstructTimeline(projectName, branchName, dateRange, includeCo
     const branchNotesDir = path.join(storageRoot, 'branch_notes', proj);
     
     try {
-      const branchFiles = await fs.readdir(branchNotesDir);
+      const branchFiles = await storageReaddir(branchNotesDir);
       
       for (const branchFile of branchFiles) {
         if (!branchFile.endsWith('.md')) continue;
@@ -7170,7 +5994,7 @@ async function reconstructTimeline(projectName, branchName, dateRange, includeCo
         if (safeBranchName && currentBranch !== safeBranchName) continue;
         
         const branchPath = path.join(branchNotesDir, branchFile);
-        const content = await fs.readFile(branchPath, 'utf-8');
+        const content = await storageReadFile(branchPath, 'utf-8');
         
         // Extract commit separators
         if (includeCommits) {
@@ -7283,11 +6107,11 @@ async function reconstructTimeline(projectName, branchName, dateRange, includeCo
  * Get all projects that have branch notes
  */
 async function getAllProjectsFromBranchNotes() {
-  const storageRoot = path.join(os.homedir(), '.cursor-cortex');
+  const storageRoot = getStorageRoot();
   const branchNotesRoot = path.join(storageRoot, 'branch_notes');
   
   try {
-    const projects = await fs.readdir(branchNotesRoot);
+    const projects = await storageReaddir(branchNotesRoot);
     
     const validProjects = await Promise.all(
       projects.map(async (proj) => {
@@ -7380,1014 +6204,6 @@ function formatTimelineOutput(events, projects, dateRange, showFullTimeline) {
   return output;
 }
 
-// =============================================================================
-// DOCUMENTATION GAP ANALYSIS ENGINE (Phase 2.3)
-// Knowledge Archaeology & Reality Sync Engine
-// =============================================================================
-
-/**
- * Analyzes folder structure to identify documentation needs and create knowledge capture checklists
- * Phase 2.3 of Knowledge Archaeology & Reality Sync Engine
- */
-async function analyzeDocumentationGaps(folderPath, projectName, includeTests, includeNodeModules, maxDepth, fileExtensions, createChecklist) {
-  try {
-    console.log(`Starting documentation gap analysis for: ${folderPath}`);
-    
-    // Step 1: Scan folder structure
-    const fileStructure = await scanFolderStructure(folderPath, maxDepth, includeTests, includeNodeModules, fileExtensions);
-    
-    // Step 2: Analyze dependencies and relationships
-    const dependencyMap = await analyzeDependencies(fileStructure);
-    
-    // Step 3: Identify entry points and complexity
-    const complexityAnalysis = await assessComplexity(fileStructure);
-    
-    // Step 4: Detect documentation gaps
-    const documentationGaps = await detectDocumentationGaps(fileStructure, dependencyMap);
-    
-    // Step 5: Generate prioritized recommendations
-    const recommendations = generateDocumentationRecommendations(fileStructure, dependencyMap, complexityAnalysis, documentationGaps);
-    
-    // Step 6: Create checklist if requested
-    let checklist = '';
-    if (createChecklist) {
-      checklist = await createDocumentationChecklist(projectName, recommendations, fileStructure);
-    }
-    
-    // Step 7: Format comprehensive output
-    return formatDocumentationAnalysis(folderPath, fileStructure, dependencyMap, complexityAnalysis, recommendations, checklist);
-    
-  } catch (error) {
-    console.error(`Documentation gap analysis failed: ${error.message}`);
-    console.error(`Stack trace:`, error.stack);
-    throw error;
-  }
-}
-
-/**
- * Recursively scan folder structure and collect file information
- */
-async function scanFolderStructure(folderPath, maxDepth, includeTests, includeNodeModules, fileExtensions) {
-  const files = [];
-  
-  async function scanDirectory(dirPath, currentDepth) {
-    if (currentDepth > maxDepth) return;
-    
-    try {
-      const entries = await fs.readdir(dirPath);
-      
-      for (const entry of entries) {
-        const fullPath = path.join(dirPath, entry);
-        const relativePath = path.relative(folderPath, fullPath);
-        
-        // Skip hidden files and unwanted directories
-        if (entry.startsWith('.')) continue;
-        if (!includeNodeModules && entry === 'node_modules') continue;
-        if (!includeTests && (entry.includes('test') || entry.includes('spec'))) continue;
-        
-        const stat = await fs.stat(fullPath);
-        
-        if (stat.isDirectory()) {
-          await scanDirectory(fullPath, currentDepth + 1);
-        } else if (stat.isFile()) {
-          const ext = path.extname(entry).slice(1);
-          if (fileExtensions.includes(ext)) {
-            files.push({
-              path: fullPath,
-              relativePath,
-              name: entry,
-              extension: ext,
-              size: stat.size,
-              isEntryPoint: entry === 'index.js' || entry === 'main.js' || entry === 'app.js' || entry === 'server.js'
-            });
-          }
-        }
-      }
-    } catch (error) {
-      console.error(`Error scanning directory ${dirPath}: ${error.message}`);
-    }
-  }
-  
-  await scanDirectory(folderPath, 0);
-  return files;
-}
-
-/**
- * Analyze import/require dependencies between files
- */
-async function analyzeDependencies(fileStructure) {
-  const dependencyMap = new Map();
-  
-  for (const file of fileStructure) {
-    if (!['js', 'ts', 'py'].includes(file.extension)) continue;
-    
-    try {
-      const content = await fs.readFile(file.path, 'utf-8');
-      const dependencies = extractDependencies(content, file.extension);
-      
-      dependencyMap.set(file.relativePath, {
-        imports: dependencies.imports,
-        exports: dependencies.exports,
-        internalDeps: dependencies.internal,
-        externalDeps: dependencies.external,
-        complexity: calculateFileComplexity(content)
-      });
-    } catch (error) {
-      console.error(`Error analyzing dependencies for ${file.path}: ${error.message}`);
-    }
-  }
-  
-  return dependencyMap;
-}
-
-/**
- * Extract import/export statements from file content
- */
-function extractDependencies(content, extension) {
-  const imports = [];
-  const exports = [];
-  const internal = [];
-  const external = [];
-  
-  // JavaScript/TypeScript patterns
-  if (['js', 'ts'].includes(extension)) {
-    // ES6 imports
-    const es6ImportPattern = /import\s+(?:(?:(?:\w+|\{[^}]+\})\s+from\s+)?['"`]([^'"`]+)['"`])/gm;
-    // CommonJS requires
-    const cjsRequirePattern = /require\s*\(\s*['"`]([^'"`]+)['"`]\s*\)/gm;
-    // ES6 exports
-    const es6ExportPattern = /export\s+(?:default\s+)?(?:class|function|const|let|var)?\s*(\w+)/gm;
-    // CommonJS exports
-    const cjsExportPattern = /(?:module\.exports|exports\.\w+)\s*=/gm;
-    
-    let match;
-    
-    // Extract imports
-    while ((match = es6ImportPattern.exec(content)) !== null) {
-      const dep = match[1];
-      imports.push(dep);
-      if (dep.startsWith('.')) internal.push(dep);
-      else external.push(dep);
-    }
-    
-    while ((match = cjsRequirePattern.exec(content)) !== null) {
-      const dep = match[1];
-      imports.push(dep);
-      if (dep.startsWith('.')) internal.push(dep);
-      else external.push(dep);
-    }
-    
-    // Extract exports
-    while ((match = es6ExportPattern.exec(content)) !== null) {
-      exports.push(match[1]);
-    }
-    
-    if (cjsExportPattern.test(content)) {
-      exports.push('(CommonJS exports)');
-    }
-  }
-  
-  // Python patterns
-  if (extension === 'py') {
-    const pythonImportPattern = /(?:from\s+(\S+)\s+import|import\s+(\S+))/gm;
-    let match;
-    
-    while ((match = pythonImportPattern.exec(content)) !== null) {
-      const dep = match[1] || match[2];
-      imports.push(dep);
-      if (dep.startsWith('.')) internal.push(dep);
-      else external.push(dep);
-    }
-  }
-  
-  return { imports, exports, internal, external };
-}
-
-/**
- * Calculate complexity score for a file
- */
-function calculateFileComplexity(content) {
-  const lines = content.split('\n').length;
-  const functions = (content.match(/function\s+\w+|=>\s*{|def\s+\w+/g) || []).length;
-  const classes = (content.match(/class\s+\w+/g) || []).length;
-  const conditionals = (content.match(/if\s*\(|switch\s*\(|try\s*{|catch\s*\(/g) || []).length;
-  const loops = (content.match(/for\s*\(|while\s*\(|forEach\s*\(/g) || []).length;
-  
-  // Simple complexity score
-  const complexity = Math.min(100, (lines / 10) + (functions * 2) + (classes * 3) + (conditionals * 1.5) + (loops * 1.5));
-  
-  return {
-    score: Math.round(complexity),
-    metrics: { lines, functions, classes, conditionals, loops },
-    category: complexity < 20 ? 'simple' : complexity < 50 ? 'moderate' : complexity < 80 ? 'complex' : 'very complex'
-  };
-}
-
-/**
- * Assess overall complexity and identify key areas
- */
-async function assessComplexity(fileStructure) {
-  const analysis = {
-    entryPoints: [],
-    complexFiles: [],
-    coreModules: [],
-    utilityFiles: [],
-    configFiles: []
-  };
-  
-  for (const file of fileStructure) {
-    if (file.isEntryPoint) {
-      analysis.entryPoints.push(file);
-    }
-    
-    // Categorize by path patterns
-    if (file.relativePath.includes('config') || file.name.includes('config')) {
-      analysis.configFiles.push(file);
-    } else if (file.relativePath.includes('util') || file.relativePath.includes('helper')) {
-      analysis.utilityFiles.push(file);
-    } else if (['js', 'ts', 'py'].includes(file.extension)) {
-      analysis.coreModules.push(file);
-    }
-  }
-  
-  return analysis;
-}
-
-/**
- * Detect documentation gaps by analyzing existing docs vs code
- */
-async function detectDocumentationGaps(fileStructure, dependencyMap) {
-  const gaps = {
-    undocumentedFiles: [],
-    missingReadme: true,
-    missingApiDocs: [],
-    complexWithoutDocs: [],
-    entryPointsWithoutDocs: []
-  };
-  
-  // Check for README
-  const hasReadme = fileStructure.some(f => f.name.toLowerCase().startsWith('readme'));
-  gaps.missingReadme = !hasReadme;
-  
-  // Find undocumented files
-  for (const file of fileStructure) {
-    if (['js', 'ts', 'py'].includes(file.extension)) {
-      const deps = dependencyMap.get(file.relativePath);
-      
-      if (deps && deps.complexity.score > 50) {
-        gaps.complexWithoutDocs.push({
-          file: file.relativePath,
-          complexity: deps.complexity.score,
-          reason: `High complexity (${deps.complexity.score}) with ${deps.complexity.metrics.functions} functions`
-        });
-      }
-      
-      if (file.isEntryPoint) {
-        gaps.entryPointsWithoutDocs.push({
-          file: file.relativePath,
-          reason: 'Entry point file needs documentation'
-        });
-      }
-      
-      if (deps && (deps.exports.length > 3 || deps.imports.length > 5)) {
-        gaps.missingApiDocs.push({
-          file: file.relativePath,
-          exports: deps.exports.length,
-          imports: deps.imports.length,
-          reason: 'Multiple exports/imports suggest API documentation needed'
-        });
-      }
-    }
-  }
-  
-  return gaps;
-}
-
-/**
- * Generate prioritized documentation recommendations
- */
-function generateDocumentationRecommendations(fileStructure, dependencyMap, complexityAnalysis, gaps) {
-  const recommendations = [];
-  
-  // Priority 1: Entry points and README
-  if (gaps.missingReadme) {
-    recommendations.push({
-      priority: 'HIGH',
-      type: 'README',
-      action: 'Create project README.md',
-      rationale: 'Essential for project onboarding and overview',
-      template: 'README template'
-    });
-  }
-  
-  // Ensure arrays exist before iterating
-  if (complexityAnalysis.entryPoints && complexityAnalysis.entryPoints.length > 0) {
-    complexityAnalysis.entryPoints.forEach(file => {
-      recommendations.push({
-        priority: 'HIGH',
-        type: 'ENTRY_POINT',
-        file: file.relativePath,
-        action: 'Document main entry point',
-        rationale: 'Critical for understanding application flow',
-        template: 'Entry point documentation template'
-      });
-    });
-  }
-  
-  // Priority 2: Complex files
-  if (gaps.complexWithoutDocs && gaps.complexWithoutDocs.length > 0) {
-    gaps.complexWithoutDocs.forEach(gap => {
-      recommendations.push({
-        priority: 'MEDIUM',
-        type: 'COMPLEXITY',
-        file: gap.file,
-        action: 'Document complex logic',
-        rationale: gap.reason,
-        template: 'Technical documentation template'
-      });
-    });
-  }
-  
-  // Priority 3: API documentation
-  if (gaps.missingApiDocs && gaps.missingApiDocs.length > 0) {
-    gaps.missingApiDocs.forEach(gap => {
-      recommendations.push({
-        priority: 'MEDIUM',
-        type: 'API',
-        file: gap.file,
-        action: 'Document API interfaces',
-        rationale: gap.reason,
-        template: 'API documentation template'
-      });
-    });
-  }
-  
-  // Priority 4: Configuration files
-  if (complexityAnalysis.configFiles && complexityAnalysis.configFiles.length > 0) {
-    complexityAnalysis.configFiles.forEach(file => {
-      recommendations.push({
-        priority: 'LOW',
-        type: 'CONFIG',
-        file: file.relativePath,
-        action: 'Document configuration options',
-        rationale: 'Helps with setup and customization',
-        template: 'Configuration documentation template'
-      });
-    });
-  }
-  
-  return recommendations.sort((a, b) => {
-    const priorityOrder = { HIGH: 3, MEDIUM: 2, LOW: 1 };
-    return priorityOrder[b.priority] - priorityOrder[a.priority];
-  });
-}
-
-/**
- * Create a Cursor-Cortex checklist for documentation tasks
- */
-async function createDocumentationChecklist(projectName, recommendations, fileStructure) {
-  const timestamp = new Date().toISOString().split('T')[0];
-  const checklistName = `${timestamp}-Documentation_Gap_Analysis_Checklist`;
-  
-  let requirements = recommendations.slice(0, 10).map((rec, i) => 
-    `${i + 1}. ${rec.action} (${rec.file || 'Project level'}) - ${rec.priority} priority`
-  ).join('\n');
-  
-  let objectives = [
-    'Close identified documentation gaps systematically',
-    'Improve project onboarding and knowledge transfer',
-    'Create sustainable documentation practices',
-    'Establish clear architectural understanding'
-  ].join('\n- ');
-  
-  let testCriteria = [
-    'README.md provides clear project overview',
-    'Entry points are well documented',
-    'Complex files have explanatory comments',
-    'API interfaces are clearly described',
-    'Configuration options are documented'
-  ].map((item, i) => `${i + 1}. ${item}`).join('\n');
-  
-  let knowledgeItems = [
-    'Project architecture and design decisions',
-    'Key algorithms and business logic',
-    'Configuration and deployment procedures',
-    'API usage examples and patterns',
-    'Troubleshooting and debugging guides'
-  ].join('\n- ');
-  
-  try {
-    // Use existing create_completion_checklist functionality
-    const checklistDir = path.join(os.homedir(), '.cursor-cortex', 'checklists', projectName.replace(/[^a-zA-Z0-9-_]/g, '_'));
-    await fs.mkdir(checklistDir, { recursive: true });
-    
-    const checklistPath = path.join(checklistDir, `${checklistName}.md`);
-    
-    const checklistContent = `# Completion Checklist: Documentation Gap Analysis
-
-## Project Information
-- **Project:** ${projectName}
-- **Feature/Module:** Documentation Gap Analysis Results
-- **Owner:** Development Team
-- **Creation Date:** ${timestamp}
-- **Generated by:** Cursor-Cortex Documentation Gap Analysis Tool
-
-## Objectives and Requirements
-
-### Objectives
-- [ ] ${objectives}
-
-### Requirements
-- [ ] ${requirements}
-
-## Testing Criteria
-- [ ] ${testCriteria}
-
-## Knowledge Capture Requirements
-
-### Knowledge Items to Document
-- [ ] ${knowledgeItems}
-
-## Analysis Results
-
-### Files Analyzed: ${fileStructure.length}
-### Recommendations Generated: ${recommendations.length}
-
-## Sign-off
-
-**Implementation Complete:** _____________ Date: _______
-
-**Testing Complete:** _____________ Date: _______
-
-**Knowledge Documented:** _____________ Date: _______
-
-**Project Owner Approval:** _____________ Date: _______
-
----
-
-*This checklist was generated by Cursor-Cortex Documentation Gap Analysis Tool.*
-`;
-
-    await fs.writeFile(checklistPath, checklistContent);
-    return `✅ Created documentation checklist: ${checklistName}.md`;
-    
-  } catch (error) {
-    console.error(`Error creating checklist: ${error.message}`);
-    return `❌ Failed to create checklist: ${error.message}`;
-  }
-}
-
-/**
- * Format the comprehensive analysis output
- */
-function formatDocumentationAnalysis(folderPath, fileStructure, dependencyMap, complexityAnalysis, recommendations, checklist) {
-  let output = `# 📋 Documentation Gap Analysis Report\n\n`;
-  
-  output += `**Folder Analyzed:** ${folderPath}\n`;
-  output += `**Analysis Date:** ${new Date().toISOString().split('T')[0]}\n`;
-  output += `**Files Analyzed:** ${fileStructure.length}\n\n`;
-  
-  // Executive Summary
-  output += `## 📊 Executive Summary\n\n`;
-  output += `- **Total Files**: ${fileStructure.length}\n`;
-  output += `- **Code Files**: ${fileStructure.filter(f => ['js', 'ts', 'py'].includes(f.extension)).length}\n`;
-  output += `- **Entry Points**: ${complexityAnalysis.entryPoints.length}\n`;
-  output += `- **Documentation Gaps**: ${recommendations.length}\n`;
-  output += `- **Priority Actions**: ${recommendations.filter(r => r.priority === 'HIGH').length}\n\n`;
-  
-  // File Structure Overview
-  output += `## 🗂️ File Structure Overview\n\n`;
-  const filesByType = fileStructure.reduce((acc, file) => {
-    const type = file.extension || 'other';
-    acc[type] = (acc[type] || 0) + 1;
-    return acc;
-  }, {});
-  
-  Object.entries(filesByType).forEach(([type, count]) => {
-    output += `- **${type.toUpperCase()}**: ${count} files\n`;
-  });
-  output += `\n`;
-  
-  // Entry Points
-  if (complexityAnalysis.entryPoints.length > 0) {
-    output += `## 🚪 Entry Points Detected\n\n`;
-    complexityAnalysis.entryPoints.forEach(file => {
-      output += `- **${file.name}** (${file.relativePath})\n`;
-    });
-    output += `\n`;
-  }
-  
-  // Dependency Analysis
-  output += `## 🔗 Dependency Analysis\n\n`;
-  let totalImports = 0;
-  let totalExports = 0;
-  let externalDeps = new Set();
-  
-  if (dependencyMap && dependencyMap.size > 0) {
-    dependencyMap.forEach(deps => {
-      if (deps) {
-        totalImports += (deps.imports || []).length;
-        totalExports += (deps.exports || []).length;
-        if (deps.external) {
-          deps.external.forEach(dep => externalDeps.add(dep));
-        }
-      }
-    });
-  }
-  
-  output += `- **Total Imports**: ${totalImports}\n`;
-  output += `- **Total Exports**: ${totalExports}\n`;
-  output += `- **External Dependencies**: ${externalDeps.size}\n\n`;
-  
-  if (externalDeps.size > 0) {
-    output += `### Key External Dependencies:\n`;
-    Array.from(externalDeps).slice(0, 10).forEach(dep => {
-      output += `- ${dep}\n`;
-    });
-    if (externalDeps.size > 10) output += `- ... and ${externalDeps.size - 10} more\n`;
-    output += `\n`;
-  }
-  
-  // Documentation Recommendations
-  output += `## 📝 Documentation Recommendations\n\n`;
-  output += `### Priority Breakdown:\n`;
-  output += `- **HIGH**: ${recommendations.filter(r => r.priority === 'HIGH').length} items\n`;
-  output += `- **MEDIUM**: ${recommendations.filter(r => r.priority === 'MEDIUM').length} items\n`;
-  output += `- **LOW**: ${recommendations.filter(r => r.priority === 'LOW').length} items\n\n`;
-  
-  output += `### Detailed Recommendations:\n\n`;
-  recommendations.slice(0, 15).forEach((rec, i) => {
-    output += `${i + 1}. **${rec.priority}** - ${rec.action}\n`;
-    output += `   - File: ${rec.file || 'Project level'}\n`;
-    output += `   - Rationale: ${rec.rationale}\n`;
-    output += `   - Type: ${rec.type}\n\n`;
-  });
-  
-  if (recommendations.length > 15) {
-    output += `*... and ${recommendations.length - 15} more recommendations in the generated checklist.*\n\n`;
-  }
-  
-  // Checklist Information
-  if (checklist) {
-    output += `## ✅ Generated Checklist\n\n${checklist}\n\n`;
-  }
-  
-  // Next Steps
-  output += `## 🚀 Recommended Next Steps\n\n`;
-  output += `1. **Review High Priority Items**: Focus on entry points and README first\n`;
-  output += `2. **Use Generated Checklist**: Track progress systematically\n`;
-  output += `3. **Document Complex Logic**: Prioritize files with high complexity scores\n`;
-  output += `4. **Create API Documentation**: Focus on files with multiple exports\n`;
-  output += `5. **Establish Documentation Standards**: Create templates for consistent docs\n\n`;
-  
-  output += `---\n\n`;
-  output += `💡 **Generated by Cursor-Cortex Documentation Gap Analysis Tool (Phase 2.3)**\n`;
-  output += `*Automated analysis for strategic knowledge capture and documentation planning.*\n`;
-  
-  return output;
-}
-
-/**
- * Migrate existing context files to Smart Hybrid Context System
- * Converts main/master contexts to project_context.md and preserves branch-specific contexts
- */
-async function migrateContextFiles(projectName, dryRun, createBackup, migrationStrategy) {
-  const storageRoot = path.join(os.homedir(), '.cursor-cortex');
-  
-  // Helper functions for migration
-  async function getAllContextProjects() {
-    const contextRoot = path.join(storageRoot, 'context');
-    try {
-      const dirs = await fs.readdir(contextRoot);
-      return dirs;
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        return [];
-      }
-      throw error;
-    }
-  }
-
-  async function listContextFiles(projectName) {
-    const contextDir = path.join(storageRoot, 'context', projectName.replace(/[^a-zA-Z0-9-_]/g, '_'));
-    try {
-      const files = await fs.readdir(contextDir);
-      return files.filter(file => file.endsWith('_context.md'));
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        return [];
-      }
-      throw error;
-    }
-  }
-
-  async function ensureDirectoryExists(filePath) {
-    const dir = path.dirname(filePath);
-    try {
-      await fs.access(dir);
-    } catch {
-      await fs.mkdir(dir, { recursive: true });
-    }
-  }
-  
-  let output = `# 🔄 Context Files Migration Report\n\n`;
-  output += `**Project:** ${projectName}\n`;
-  output += `**Strategy:** ${migrationStrategy}\n`;
-  output += `**Dry Run:** ${dryRun ? 'Yes (Preview Only)' : 'No (Executing Changes)'}\n`;
-  output += `**Backup:** ${createBackup ? 'Yes' : 'No'}\n\n`;
-  
-  const migrations = [];
-  const errors = [];
-  
-  try {
-    // Get all projects to migrate
-    const projectsToMigrate = projectName === 'all' ? 
-      await getAllContextProjects() : 
-      [projectName];
-    
-    output += `## Projects to Process: ${projectsToMigrate.length}\n\n`;
-    
-    for (const project of projectsToMigrate) {
-      output += `### 📁 Project: ${project}\n\n`;
-      
-      try {
-        const contextDir = path.join(storageRoot, 'context', project);
-        const contextFiles = await listContextFiles(project);
-        
-        if (contextFiles.length === 0) {
-          output += `*No context files found for project ${project}*\n\n`;
-          continue;
-        }
-        
-        output += `**Found ${contextFiles.length} context files:**\n`;
-        for (const file of contextFiles) {
-          const branchName = file.replace('_context.md', '');
-          const filePath = path.join(contextDir, file);
-          
-          // Read file to get title and content preview
-          try {
-            const content = await fs.readFile(filePath, 'utf-8');
-            const titleMatch = content.match(/# (.+?)\n/);
-            const title = titleMatch ? titleMatch[1] : 'No title';
-            const wordCount = content.split(/\s+/).length;
-            
-            output += `- \`${file}\` (${branchName}) - "${title}" (${wordCount} words)\n`;
-            
-            // Determine migration action based on strategy
-            let migrationAction = null;
-            let targetFile = null;
-            
-            if (migrationStrategy === 'main-to-project') {
-              if (branchName === 'main' || branchName === 'master') {
-                migrationAction = 'migrate_to_project';
-                targetFile = 'project_context.md';
-              } else if (branchName === 'exp' || branchName === 'experimental') {
-                migrationAction = 'keep_as_branch';
-                targetFile = file; // Keep as-is
-              } else {
-                migrationAction = 'evaluate_for_project';
-                targetFile = 'project_context.md'; // Default to project context
-              }
-            }
-            
-            if (migrationAction) {
-              migrations.push({
-                project,
-                sourceFile: file,
-                sourcePath: filePath,
-                targetFile,
-                targetPath: path.join(contextDir, targetFile),
-                branchName,
-                title,
-                content,
-                action: migrationAction,
-                wordCount
-              });
-            }
-            
-          } catch (readError) {
-            errors.push(`Error reading ${file}: ${readError.message}`);
-            output += `- \`${file}\` - ❌ Error reading file\n`;
-          }
-        }
-        output += '\n';
-        
-      } catch (projectError) {
-        errors.push(`Error processing project ${project}: ${projectError.message}`);
-        output += `❌ Error processing project: ${projectError.message}\n\n`;
-      }
-    }
-    
-    // Generate migration plan
-    output += `## 📋 Migration Plan\n\n`;
-    
-    if (migrations.length === 0) {
-      output += `*No migrations needed or possible.*\n\n`;
-    } else {
-      for (const migration of migrations) {
-        output += `**${migration.project}/${migration.sourceFile}**\n`;
-        output += `- Action: ${migration.action}\n`;
-        output += `- Target: ${migration.targetFile}\n`;
-        output += `- Title: "${migration.title}"\n`;
-        output += `- Size: ${migration.wordCount} words\n`;
-        
-        if (migration.action === 'migrate_to_project') {
-          output += `- 🔄 Will migrate to shared project context\n`;
-        } else if (migration.action === 'keep_as_branch') {
-          output += `- 🌿 Will keep as branch-specific context\n`;
-        } else if (migration.action === 'evaluate_for_project') {
-          output += `- 🤔 Recommended for project context (user decision)\n`;
-        }
-        output += '\n';
-      }
-    }
-    
-    // Execute migrations if not dry run
-    if (!dryRun && migrations.length > 0) {
-      output += `## 🚀 Executing Migrations\n\n`;
-      
-      for (const migration of migrations) {
-        try {
-          // Create backup if requested
-          if (createBackup) {
-            const backupDir = path.join(storageRoot, 'context', migration.project, 'backup');
-            await ensureDirectoryExists(path.join(backupDir, 'placeholder'));
-            const backupPath = path.join(backupDir, `${Date.now()}_${migration.sourceFile}`);
-            await fs.copyFile(migration.sourcePath, backupPath);
-            output += `✅ Backup created: ${backupPath}\n`;
-          }
-          
-          if (migration.action === 'migrate_to_project') {
-            // Check if target already exists
-            const targetExists = await fs.access(migration.targetPath).then(() => true).catch(() => false);
-            
-            if (targetExists) {
-              output += `⚠️ Target file ${migration.targetFile} already exists - skipping\n`;
-            } else {
-              // Copy content to new location
-              await fs.writeFile(migration.targetPath, migration.content);
-              output += `✅ Migrated to: ${migration.targetFile}\n`;
-              
-              // Remove original file
-              await fs.unlink(migration.sourcePath);
-              output += `✅ Removed original: ${migration.sourceFile}\n`;
-            }
-          }
-          
-        } catch (execError) {
-          errors.push(`Error executing migration for ${migration.project}/${migration.sourceFile}: ${execError.message}`);
-          output += `❌ Migration failed: ${execError.message}\n`;
-        }
-      }
-    }
-    
-    // Summary
-    output += `## 📊 Summary\n\n`;
-    output += `- Projects processed: ${projectsToMigrate.length}\n`;
-    output += `- Files analyzed: ${migrations.length}\n`;
-    output += `- Migrations planned: ${migrations.filter(m => m.action === 'migrate_to_project').length}\n`;
-    output += `- Files to keep as branch-specific: ${migrations.filter(m => m.action === 'keep_as_branch').length}\n`;
-    output += `- Errors encountered: ${errors.length}\n\n`;
-    
-    if (errors.length > 0) {
-      output += `## ❌ Errors\n\n`;
-      errors.forEach(error => {
-        output += `- ${error}\n`;
-      });
-      output += '\n';
-    }
-    
-    if (dryRun) {
-      output += `💡 **This was a dry run.** To execute migrations, run with \`dryRun: false\`.\n\n`;
-    }
-    
-    output += `---\n`;
-    output += `*Migration completed at ${new Date().toISOString()}*\n`;
-    
-    return output;
-    
-  } catch (error) {
-    throw new Error(`Migration failed: ${error.message}`);
-  }
-}
-
-/**
- * Generate contextual guidance for syncing project contexts
- */
-async function generateContextSyncGuidance(syncType, projectName, branchName, timelineData) {
-  let output = `# 🔄 Context Sync Guidance\n\n`;
-  output += `**Sync Type:** ${syncType}\n`;
-  output += `**Project:** ${projectName}\n`;
-  output += `**Branch:** ${branchName || 'Not specified'}\n\n`;
-  
-  // Get current context and branch note status
-  const storageRoot = path.join(os.homedir(), '.cursor-cortex');
-  
-  switch (syncType) {
-    case 'new-branch':
-      output += await generateNewBranchGuidance(projectName, branchName, storageRoot);
-      break;
-    case 'stage':
-      output += await generateStageGuidance(projectName, storageRoot);
-      break;
-    case 'main':
-      output += await generateMainGuidance(projectName, storageRoot);
-      break;
-    case 'general':
-      output += await generateGeneralGuidance(projectName, storageRoot);
-      break;
-    default:
-      output += `❌ Unknown sync type: ${syncType}\n`;
-      output += `Valid types: new-branch, stage, main, general\n`;
-  }
-  
-  output += '\n---\n\n';
-  output += '💡 **Generated by Cursor-Cortex Context Sync Guidance**\n';
-  output += '*Intelligent guidance based on actual project state and timeline analysis.*\n';
-  
-  return output;
-}
-
-async function generateNewBranchGuidance(projectName, branchName, storageRoot) {
-  let guidance = '## 🌱 New Branch Context Sync\n\n';
-  
-  // Check if main context exists
-  const mainContextPath = path.join(storageRoot, 'context', projectName, 'main.md');
-  let hasMainContext = false;
-  
-  try {
-    await fs.access(mainContextPath);
-    hasMainContext = true;
-  } catch (error) {
-    // Main context doesn't exist
-  }
-  
-  if (hasMainContext) {
-    guidance += '✅ **Main context found** - Can use as template\n\n';
-    guidance += '### Recommended Actions:\n';
-    guidance += `1. Copy main context as starting point for ${branchName}\n`;
-    guidance += `2. Update title and description for new feature/branch\n`;
-    guidance += `3. Clear or update objectives for this branch\n`;
-    guidance += `4. Add any branch-specific requirements\n\n`;
-  } else {
-    guidance += '⚠️ **No main context found** - Creating from scratch\n\n';
-    guidance += '### Recommended Actions:\n';
-    guidance += `1. Create new context file for ${branchName}\n`;
-    guidance += `2. Define project title and description\n`;
-    guidance += `3. Set objectives for this branch\n`;
-    guidance += `4. Document any known requirements\n\n`;
-  }
-  
-  guidance += '### Context Template:\n';
-  guidance += '```markdown\n';
-  guidance += `# ${projectName} - ${branchName}\n\n`;
-  guidance += '## Description\n\n';
-  guidance += '[Describe what this branch/feature accomplishes]\n\n';
-  guidance += '## Objectives\n\n';
-  guidance += '- [Primary objective]\n';
-  guidance += '- [Secondary objective]\n\n';
-  guidance += '## Requirements\n\n';
-  guidance += '- [Key requirement]\n';
-  guidance += '- [Another requirement]\n\n';
-  guidance += '## Related Projects\n\n';
-  guidance += '- [Related project if any]\n';
-  guidance += '```\n\n';
-  
-  return guidance;
-}
-
-async function generateStageGuidance(projectName, storageRoot) {
-  let guidance = '## 🚀 Stage Context Sync\n\n';
-  
-  // Check for completed work in main branch
-  const mainBranchPath = path.join(storageRoot, 'branch_notes', projectName, 'main.md');
-  
-  try {
-    const mainContent = await fs.readFile(mainBranchPath, 'utf-8');
-    const commits = (mainContent.match(/COMMIT:/g) || []).length;
-    const entries = mainContent.split('## ').filter(section => 
-      !section.includes('COMMIT:') && section.trim().length > 10
-    ).length;
-    
-    guidance += `📊 **Main branch status:** ${entries} entries, ${commits} commits\n\n`;
-    
-    if (commits > 0) {
-      guidance += '### Recommended Actions:\n';
-      guidance += '1. Review completed work in main branch\n';
-      guidance += '2. Update stage context with production-ready features\n';
-      guidance += '3. Document any deployment considerations\n';
-      guidance += '4. Update version/release notes if applicable\n\n';
-    } else {
-      guidance += '⚠️ **No commits found** - May be too early for stage sync\n\n';
-    }
-  } catch (error) {
-    guidance += '❌ **No main branch notes found**\n\n';
-  }
-  
-  return guidance;
-}
-
-async function generateMainGuidance(projectName, storageRoot) {
-  let guidance = '## 🎯 Main Context Sync\n\n';
-  
-  // Check for work across all branches
-  const branchNotesDir = path.join(storageRoot, 'branch_notes', projectName);
-  
-  try {
-    const branchFiles = await fs.readdir(branchNotesDir);
-    const branches = branchFiles.filter(f => f.endsWith('.md')).map(f => f.replace('.md', ''));
-    
-    guidance += `📊 **Active branches:** ${branches.join(', ')}\n\n`;
-    
-    guidance += '### Recommended Actions:\n';
-    guidance += '1. Review work across all branches\n';
-    guidance += '2. Update main context with completed features\n';
-    guidance += '3. Consolidate learnings and decisions\n';
-    guidance += '4. Update project objectives based on progress\n\n';
-    
-    // Check for feature branches that might be ready to merge
-    for (const branch of branches) {
-      if (branch !== 'main' && branch !== 'stage') {
-        const branchPath = path.join(branchNotesDir, `${branch}.md`);
-        const content = await fs.readFile(branchPath, 'utf-8');
-        const commits = (content.match(/COMMIT:/g) || []).length;
-        
-        if (commits > 0) {
-          guidance += `🔄 **${branch}** has ${commits} commits - consider merging\n`;
-        }
-      }
-    }
-    guidance += '\n';
-    
-  } catch (error) {
-    guidance += '❌ **No branch notes directory found**\n\n';
-  }
-  
-  return guidance;
-}
-
-async function generateGeneralGuidance(projectName, storageRoot) {
-  let guidance = '## 🔍 General Context Sync\n\n';
-  
-  // Analyze overall project health
-  const contextDir = path.join(storageRoot, 'context', projectName);
-  const branchNotesDir = path.join(storageRoot, 'branch_notes', projectName);
-  const knowledgeDir = path.join(storageRoot, 'knowledge', projectName);
-  
-  let contextFiles = 0;
-  let branchFiles = 0;
-  let knowledgeFiles = 0;
-  
-  try {
-    const contexts = await fs.readdir(contextDir);
-    contextFiles = contexts.filter(f => f.endsWith('.md')).length;
-  } catch (error) {
-    // No context files
-  }
-  
-  try {
-    const branches = await fs.readdir(branchNotesDir);
-    branchFiles = branches.filter(f => f.endsWith('.md')).length;
-  } catch (error) {
-    // No branch files
-  }
-  
-  try {
-    const knowledge = await fs.readdir(knowledgeDir);
-    knowledgeFiles = knowledge.filter(f => f.endsWith('.md')).length;
-  } catch (error) {
-    // No knowledge files
-  }
-  
-  guidance += `📊 **Project Documentation Status:**\n`;
-  guidance += `- Context files: ${contextFiles}\n`;
-  guidance += `- Branch notes: ${branchFiles}\n`;
-  guidance += `- Knowledge docs: ${knowledgeFiles}\n\n`;
-  
-  guidance += '### Recommended Actions:\n';
-  
-  if (contextFiles === 0) {
-    guidance += '🔴 **Priority:** Create project context files\n';
-  }
-  
-  if (branchFiles === 0) {
-    guidance += '🔴 **Priority:** Start documenting work in branch notes\n';
-  }
-  
-  if (knowledgeFiles === 0) {
-    guidance += '🟡 **Suggestion:** Document key learnings in knowledge base\n';
-  }
-  
-  if (contextFiles > 0 && branchFiles > 0) {
-    guidance += '✅ **Good:** Regular sync between contexts and branch notes\n';
-    guidance += '✅ **Good:** Archive completed work periodically\n';
-  }
-  
-  guidance += '\n';
-  
-  return guidance;
-}
-
 // Start the server
 async function main() {
   // Check if we're being called as a CLI tool with arguments
@@ -8412,7 +6228,7 @@ async function main() {
     
     try {
       // Create storage directories first
-      const storageRoot = path.join(os.homedir(), '.cursor-cortex');
+      const storageRoot = getStorageRoot();
       await fs.mkdir(storageRoot, { recursive: true });
       await fs.mkdir(path.join(storageRoot, 'branch_notes'), { recursive: true });
       await fs.mkdir(path.join(storageRoot, 'context'), { recursive: true });
@@ -8438,7 +6254,7 @@ async function main() {
         
         // Check if file exists
         try {
-          await fs.access(filePath);
+          await storageAccess(filePath);
         } catch (error) {
           if (error.code === 'ENOENT') {
             console.log(`No branch note exists yet for branch "${branchName}" in project "${projectName}".`);
@@ -8448,7 +6264,7 @@ async function main() {
         }
         
         // Read the current content
-        let content = await fs.readFile(filePath, 'utf-8');
+        let content = await storageReadFile(filePath, 'utf-8');
         
         // Format the commit separator
         const timestamp = getFormattedDateTime();
@@ -8473,16 +6289,13 @@ async function main() {
     return;
   }
   
-  // MCP Server mode - start the server
-  // Make sure the root storage directory exists
-  const storageRoot = path.join(os.homedir(), '.cursor-cortex');
+  // MCP Server mode — write root ~/.local-cortex; reads may use ~/.cursor-cortex
   try {
-    await fs.mkdir(storageRoot, { recursive: true });
-    await fs.mkdir(path.join(storageRoot, 'branch_notes'), { recursive: true });
-    await fs.mkdir(path.join(storageRoot, 'context'), { recursive: true });
-    await fs.mkdir(path.join(storageRoot, 'knowledge'), { recursive: true });
-    await fs.mkdir(path.join(storageRoot, 'checklists'), { recursive: true });
-    console.log(`Storage directory created at ${storageRoot}`);
+    const storageRoot = await ensureWriteLayout();
+    console.log(`Storage directory ready at ${storageRoot}`);
+    if (legacyStoreExists()) {
+      console.log(`Legacy Cursor Cortex store detected at ${getLegacyStorageRoot()} (read-only fallback)`);
+    }
   } catch (error) {
     console.error(`Failed to create storage directory: ${error.message}`);
   }

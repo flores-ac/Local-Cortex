@@ -30,9 +30,13 @@ this successor.
 
 ## Memory store
 
-The store stays at `~/.cursor-cortex`. Renaming the product does not move
-existing notes, context, or tacit knowledge. Run either Local Cortex or
-Cursor Cortex, not both at once, because they share that directory.
+Local Cortex **writes** to `~/.local-cortex`. It **reads** that directory first,
+and falls back to the legacy Cursor Cortex store at `~/.cursor-cortex` when a
+file is missing locally. It never writes into `~/.cursor-cortex`.
+
+Both servers can run against their own write roots without clobbering each
+other. Shared history remains visible through the read fallback until notes
+are updated (updates are copy-on-write into `~/.local-cortex`).
 
 A checked migration into Cloud Cortex, preserving notes, sources, and
 relations, is still future work. It has not been proven in this repository.

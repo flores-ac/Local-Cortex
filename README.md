@@ -1,12 +1,16 @@
 # Local Cortex: Structured Memory for AI Assistants
 
+<p align="center">
+  <img src="explorer/public/cortex-logo.png" alt="Local Cortex" width="96" height="96" />
+</p>
+
 > Successor to Cursor Cortex. Works with Cursor, Claude Code, and any MCP-compatible AI assistant. Built for people, companies, universities, and civilian governments that need institutional memory they control.
 
-Cursor Cortex remains the legacy line and keeps the Parachute Public License. This repository is the line that receives new work. It still reads and writes `~/.cursor-cortex`, so existing memories stay in place. Run only one of the two servers at a time.
+Cursor Cortex remains the legacy line. This repository is the line that receives new work. Local Cortex **writes** to `~/.local-cortex` and **reads** that store first, falling back to legacy `~/.cursor-cortex` when a file is missing locally (never writes into the legacy tree).
 
-Installation still needs `npm install --legacy-peer-deps` because of TensorFlow.js peer conflicts. Easier setup is an open task, tracked in [docs/EASIER-SETUP.md](docs/EASIER-SETUP.md). Product and license direction is in [docs/DIRECTION.md](docs/DIRECTION.md).
+**One-command install** (MCP + Explorer UI): `npm run setup` (Node 20+). Then `npm run ui` → http://127.0.0.1:5180/. Plain `npm install` works too. See [docs/EASIER-SETUP.md](docs/EASIER-SETUP.md). Product and license direction: [docs/DIRECTION.md](docs/DIRECTION.md).
 
-**Solve AI assistant memory loss and context confusion.** Cursor-Cortex gives your AI the structured thinking and long-term memory it needs to actually help you build software.
+**Solve AI assistant memory loss and context confusion.** Local Cortex gives your AI structured long-term memory so it can actually help you build.
 
 ## 🧠 The Problem with AI Assistants
 
@@ -20,9 +24,9 @@ LLM-based AI assistants are amazing at **generating code** and **explaining conc
 
 **Result**: You spend more time explaining context than actually solving problems.
 
-## 🎯 The Cursor-Cortex Solution
+## 🎯 The Local Cortex Solution
 
-Cursor-Cortex provides your AI with **structured external memory**:
+Local Cortex provides your AI with **structured external memory**:
 
 ### **📋 Context Files** → "What is this project about?"
 Your AI always knows the project goals, architecture decisions, and current focus.
@@ -38,14 +42,14 @@ Structured thinking frameworks that keep AI (and you) organized and thorough.
 
 ## 💡 Before vs After
 
-### **❌ Without Cursor-Cortex:**
+### **❌ Without Local Cortex:**
 ```
 You: "Help me continue the authentication work"
 AI: "I need more context. What authentication system? What issues were you facing?"
 You: "Ugh, let me explain everything again..."
 ```
 
-### **✅ With Cursor-Cortex:**
+### **✅ With Local Cortex:**
 ```
 You: "Help me continue the authentication work"  
 AI: *reads context + branch notes + knowledge base*
@@ -59,12 +63,14 @@ Based on our company knowledge doc about API security, let's check the middlewar
 
 ## ⚡ Complete Setup Guide
 
-### 1. Install Dependencies
+### 1. Install Dependencies (MCP + Explorer UI)
 ```bash
-npm install --legacy-peer-deps
+npm run setup
 ```
 
-> **Note:** The `--legacy-peer-deps` flag is required due to TensorFlow.js peer dependency conflicts between v3.x and v4.x versions.
+That one command installs the MCP server **and** the Knowledge Explorer UI. Prefer it over a bare `npm install`.
+
+> **Note:** Universal Sentence Encoder’s package still *declares* tfjs 3.x peers (no newer USE release). We keep tfjs 4.x and satisfy npm via `overrides` — no `--legacy-peer-deps` required. Native `@tensorflow/tfjs-node` is not installed.
 
 ### 2. Get Full Path
 ```bash
@@ -76,7 +82,7 @@ pwd
 For AI-powered semantic search capabilities:
 
 **System Requirements:**
-- Node.js 18+ 
+- Node.js 20+
 - 2GB RAM for vector models
 - 500MB disk space
 
@@ -103,61 +109,32 @@ node generate-all-embeddings-cpu.js --verbose
 - Without embeddings, semantic search falls back to text search
 - Pre-computed embeddings make searches 100x faster
 - Generate once, use for all semantic queries
-- Embeddings stored in `~/.cursor-cortex/embeddings/`
+- Embeddings stored in `~/.local-cortex/embeddings/` (legacy embeddings under `~/.cursor-cortex/embeddings/` are still readable)
 
 ### 4. Configure Cursor MCP
-Create or edit `~/.cursor/mcp.json`:
-```json
-"cursor-cortex": {
-      "command": "node",
-      "args": ["/YOUR/FULL/PATH/TO/cursor-cortex/index.js"],
-      "tools": [
-        "update_branch_note", 
-        "add_commit_separator",
-        "read_branch_notes",
-        "update_context_file", 
-        "read_project_context",
-        "read_branch_context", 
-        "list_context_files", 
-        "generate_commit_message", 
-        "generate_jira_comment", 
-        "create_tacit_knowledge",
-        "read_tacit_knowledge", 
-        "search_branch_notes",
-        "generate_embeddings",
-        "create_completion_checklist",
-        "read_checklist",
-        "update_checklist",
-        "sign_off_checklist",
-        "archive_branch_note",
-        "clear_branch_note",
-        "list_all_branch_notes",
-        "enhanced_branch_survey",
-        "comprehensive_knowledge_search",
-        "construct_project_narrative",
-        "timeline_reconstruction",
-        "context_sync_guidance",
-        "analyze_documentation_gaps",
-        "migrate_context_files",
-        "request_critical_thinking_space",
-        "check_critical_thinking_status",
-        "request_thinking_guidance",
-        "add_perspective",
-        "request_synthesis_space",
-        "request_synthesis_step_guidance",
-        "complete_synthesis_step",
-        "generate_context_zip",
-        "unpack_context"
-      ],
-      "stdio": true,
-      "env": {
-        "DEBUG": "true"
-      }
-    },
-```
-**Replace `/YOUR/FULL/PATH/TO/cursor-cortex/` with the output from step 2**
+Create or edit `~/.cursor/mcp.json` (Settings → MCP also works). Recommended launcher (finds Node 20+):
 
-> **Note:** This configuration is for Cursor-Cortex v1.2.0+. If you're using an older version, some tools may not be available. Check your `package.json` version and consider updating.
+```json
+"local-cortex": {
+  "command": "/bin/bash",
+  "args": ["/YOUR/FULL/PATH/TO/local-cortex/scripts/mcp-launch.sh"],
+  "stdio": true
+}
+```
+
+Or call Node directly:
+
+```json
+"local-cortex": {
+  "command": "node",
+  "args": ["/YOUR/FULL/PATH/TO/local-cortex/index.js"],
+  "stdio": true
+}
+```
+
+**Replace `/YOUR/FULL/PATH/TO/local-cortex/` with the output from step 2.**
+
+> **Note:** Register as `local-cortex`. Writes go to `~/.local-cortex`; existing Cursor Cortex memories under `~/.cursor-cortex` remain readable. Cursor’s MCP list shows a generic icon for user servers — the silicon-cortex logo appears in the Explorer UI (`npm run ui`), not in Settings.
 
 ### 5. Restart Cursor
 Close and reopen Cursor completely.
@@ -171,49 +148,51 @@ Create or edit `.claude/settings.json` in your project root (or `~/.claude/setti
 ```json
 {
   "mcpServers": {
-    "cursor-cortex": {
+    "local-cortex": {
       "command": "node",
-      "args": ["/YOUR/FULL/PATH/TO/cursor-cortex/index.js"]
+      "args": ["/YOUR/FULL/PATH/TO/local-cortex/index.js"]
     }
   }
 }
 ```
 
-**Replace `/YOUR/FULL/PATH/TO/cursor-cortex/` with the output from step 2**, then restart Claude Code.
+**Replace `/YOUR/FULL/PATH/TO/local-cortex/` with the output from step 2**, then restart Claude Code.
 
 ---
 
 ### 6. Enable MCP Server
 1. Go to **Cursor Settings** (Cmd/Ctrl + ,)
 2. Navigate to **Features → Model Context Protocol**
-3. Find **cursor-cortex** and toggle it **ON**
-4. You should see: `Storage directory created at /Users/yourname/.cursor-cortex`
+3. Find **local-cortex** and toggle it **ON**
+4. You should see: `Storage directory ready at /Users/yourname/.local-cortex`
 
 ### 7. Test It
 In any Cursor chat, try:
 ```
-"Update my branch notes: Testing Cursor-Cortex setup"
+"Update my branch notes: Testing Local Cortex setup"
 ```
 
-If it works, you'll see: `Successfully updated branch note with: "Testing Cursor-Cortex setup"`
+Or ask it to `read_project_context` / `read_branch_notes` for `local-cortex`.
 
-### 8. Knowledge Explorer (Visual Graph)
+### 8. Knowledge Explorer (the UI for all of it)
 
-Once everything is set up, explore your knowledge base as an interactive network graph:
+There is no separate installer GUI. The visual UI for `~/.local-cortex` (plus readable legacy `~/.cursor-cortex`) is **Cortex Explorer** (vendored under [`explorer/`](explorer/)). MCP stays in Cursor/Claude; the Explorer shows the graph.
 
 ```bash
-npm run explorer
+npm run ui
+# same as: npm run explorer
 ```
 
-Then open **http://localhost:4000** in your browser.
+That starts the GraphQL hub (`:4000`), demo bridge (`:47123`), and UI, then opens **http://127.0.0.1:5180/**.
+
+- GraphQL hub alone: `npm run hub` → `http://localhost:4000/graphql` (legacy HTML at `/legacy`)
+- With MCP + UI both running, tool calls can glow nodes on the graph
 
 **Features:**
 - **Three-tier visualization**: Projects, branch notes, and tacit knowledge as interconnected nodes
-- **Similarity-driven layout**: Semantically similar projects cluster together using embedding cosine similarity
-- **Neural pulse animation**: Watch signals propagate through your knowledge network in real-time
-- **Activity-based colors**: Brighter nodes = more recently updated projects
-- **Click to explore**: Click any node to see details, similar projects, and tags
-- **Depth toggle**: Switch between Compact (projects only), Branches, and Full views
+- **Depth toggle**: Compact / Branches / Full
+- **Live MCP glow**: Tool activity highlights related nodes when the bridge is running
+- **Click to explore**: Node detail panel with related context
 
 ## 🔧 Troubleshooting
 
@@ -267,14 +246,14 @@ When ready to commit:
 
 ## 🏗️ Project Structure
 
-Cursor-Cortex organizes your knowledge into:
+Local Cortex organizes your knowledge into:
 
 - **📝 Branch Notes**: What you're working on right now
 - **📋 Context Files**: Project documentation and decisions  
 - **🧠 Knowledge Base**: Solutions and insights for future reference
 - **✅ Checklists**: Track project completion
 
-All stored in `~/.cursor-cortex/` and accessible through AI.
+All stored in `~/.local-cortex/` (with legacy read fallback) and accessible through AI.
 
 ---
 
@@ -304,13 +283,10 @@ Create reusable solution documents:
 "Create tacit knowledge document about our JWT implementation approach"
 ```
 
-### **Knowledge Archaeology & Project Intelligence**
-Analyze and synthesize project knowledge:
+### **Timeline & Branch Inventory**
 ```
-"Survey all my branch documentation and show completeness scores"
-"Construct a project narrative for the user authentication system"
-"Show me a timeline of all development across projects"
-"Analyze this folder structure for documentation gaps"
+"Show me a timeline of what we did in the last 7 days"
+"List all branch notes across my projects"
 ```
 
 ## 🛠️ All Available Tools
@@ -342,7 +318,7 @@ Analyze and synthesize project knowledge:
 - `read_tacit_knowledge` - Search knowledge across all projects with tags and content search
 - `search_branch_notes` - Search branch notes across projects with semantic search
 - `generate_embeddings` - Generate or regenerate vector embeddings for semantic search
-- `comprehensive_knowledge_search` - Global semantic search across ALL Cursor-Cortex knowledge
+- `comprehensive_knowledge_search` - Global semantic search across ALL Local Cortex knowledge
 
 </details>
 
@@ -361,19 +337,14 @@ Analyze and synthesize project knowledge:
 
 - `archive_branch_note` - Archive completed work
 - `clear_branch_note` - Reset branch documentation
-- `migrate_context_files` - Migrate existing context files to Smart Hybrid Context System
 
 </details>
 
 <details>
-<summary><strong>🔍 Knowledge Archaeology & Reality Sync Engine</strong></summary>
+<summary><strong>📅 Timeline & Inventory</strong></summary>
 
 - `list_all_branch_notes` - View all branch notes across all projects with priority ordering
-- `enhanced_branch_survey` - Comprehensive analysis of documentation with completeness scoring and relationship mapping
-- `construct_project_narrative` - Weave scattered technical details into coherent production stories
-- `timeline_reconstruction` - Extract chronological timeline data from branch notes and commit separators
-- `context_sync_guidance` - Get contextual guidance for syncing project contexts based on timeline data
-- `analyze_documentation_gaps` - Analyze folder structure to identify documentation needs and auto-create checklists
+- `timeline_reconstruction` - Chronological timeline from branch notes/commits; supports `7d` / `30d` / `90d` shortcuts
 
 </details>
 
@@ -411,7 +382,7 @@ node setup-hooks.js  # Install git hooks
 ### **CLI Interface**
 Direct access without AI:
 ```bash
-node cursor-cortex-cli.js  # Interactive menu
+npm run cli                # CLI (add_commit_separator; other tools via MCP)
 ```
 
 ## 🤝 Contributing
@@ -422,8 +393,6 @@ Found a bug or have an idea? Open an issue or submit a pull request — contribu
 
 ## 📄 License
 
-This project is licensed under the [Parachute Public License (PPL) v1.0](./LICENSE).
+See [LICENSE](./LICENSE) and [docs/DIRECTION.md](docs/DIRECTION.md). Local Cortex is a working draft: civilian governments, universities, and institutions may use it; military / intelligence / law enforcement / surveillance stay prohibited. Do not call this open source yet.
 
-The PPL is an ethical license that includes restrictions against use by government, military, surveillance, and other harmful entities. For full details and rationale, see [parachute.pub](https://parachute.pub).
-
-© 2025 Manuel Flores-Ramirez.
+© Manuel Flores-Ramirez.
