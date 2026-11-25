@@ -1,7 +1,7 @@
 {
   "name": "local-cortex",
   "version": "2.0.0-local.0",
-  "description": "Local Cortex: local-first institutional memory for any MCP assistant, including companies, universities, and civilian governments.",
+  "description": "Structured memory for AI assistants. Local-first MCP knowledge that survives every new chat — for people, teams, and institutions that need memory they control.",
   "main": "index.js",
   "type": "module",
   "bin": {
