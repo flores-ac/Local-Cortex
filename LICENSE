@@ -3,12 +3,9 @@ Local Cortex License (working draft, 2026-11-22)
 Copyright (c) 2025-2026 Manuel Flores-Ramirez
 
 This draft applies to the Local Cortex repository only. It is not the Parachute
-Public License. It is not MIT, Apache-2.0, AGPL-3.0, or Elastic License 2.0.
-Those were discussed and none was selected. This file is the working grant
-that lets civilian governments and other institutions use Local Cortex, and
-lets the copyright holder sell that use. The separate restriction on third
-parties reselling it as their own product is still open and is not in force
-here.
+Public License (that remains the license for Cursor Cortex). It is not MIT,
+Apache-2.0, AGPL-3.0, or Elastic License 2.0. This file is a working use grant
+only. Do not describe Local Cortex as open source while this draft is unfinished.
 
 Grant
 -----
@@ -18,18 +15,10 @@ civilian public institution — including civilian government agencies —
 permission to use, copy, and modify this software and its documentation (the
 "Software") for their own purposes.
 
-The copyright holder may sell Local Cortex, installation, training, support,
-maintenance, and additional licenses to those same persons and institutions,
-including civilian governments and universities.
-
-Nothing in this draft charges a fee for the grant above. A sale is an
-additional contract with the copyright holder, not a condition of this grant.
-
 Still prohibited
 ----------------
 
-The government allowance does not waive the ethical limits carried forward
-from Cursor Cortex. The Software shall not be used by or for:
+The Software shall not be used by or for:
 
 1. Any military, intelligence, or law enforcement agency.
 2. Any entity engaged in surveillance, predictive policing, or biometric tracking.
@@ -50,15 +39,6 @@ Termination
 
 If a user, distributor, or contributor violates the prohibited uses, their
 rights under this draft terminate automatically.
-
-What this draft does not decide
--------------------------------
-
-It does not yet limit third parties from reselling copies, shipping modified
-versions as their own product, offering the Software as a competing hosted or
-managed service, charging for installation or support, or embedding the engine
-in another application. Do not treat this file as that restriction. Do not
-describe Local Cortex as open source while that decision is open.
 
 Provenance
 ----------

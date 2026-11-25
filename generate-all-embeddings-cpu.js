@@ -14,12 +14,12 @@
 import { generateEmbedding, storeEmbedding, loadEmbedding } from './embeddings-cpu.js';
 import fs from 'fs/promises';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import { WRITE_ROOT, getReadRoots } from './lib/storage-roots.js';
 
-// Parse command line arguments
-const args = process.argv.slice(2);
-const VERBOSE = args.includes('--verbose');
-const FORCE_REGENERATE = args.includes('--force');
+// Runtime flags (CLI sets these at startup; MCP can override via generateAllEmbeddings opts)
+let VERBOSE = process.argv.slice(2).includes('--verbose');
+let FORCE_REGENERATE = process.argv.slice(2).includes('--force');
 
 // Logging functions
 const log = (...args) => {
@@ -456,8 +456,11 @@ async function generateEmbeddingsForArchives() {
   return stats;
 }
 
-async function main() {
-  info('🧠 Generating embeddings for ALL Cursor-Cortex knowledge files...');
+async function main(options = {}) {
+  if (typeof options.verbose === 'boolean') VERBOSE = options.verbose;
+  if (typeof options.forceRegenerate === 'boolean') FORCE_REGENERATE = options.forceRegenerate;
+
+  info('🧠 Generating embeddings for ALL Local Cortex knowledge files...');
   info('📍 Storage root:', storageRoot);
   if (VERBOSE) info('🔧 Verbose mode enabled');
   if (FORCE_REGENERATE) info('🔄 Force regenerate mode enabled');
@@ -496,11 +499,26 @@ async function main() {
     if (totalStats.errors > 0) {
       info(`\n⚠️  ${totalStats.errors} errors occurred. Use --verbose to see details.`);
     }
+
+    return totalStats;
     
   } catch (error) {
     info('❌ Failed to generate embeddings:', error.message);
+    if (options.throwOnError !== false && !options.fromCli) throw error;
     process.exit(1);
   }
 }
 
-main();
+// Only auto-run when executed as a CLI script — not when imported by the MCP server.
+const isCli =
+  Boolean(process.argv[1]) &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+
+if (isCli) {
+  main({ fromCli: true }).catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+export { main as generateAllEmbeddings };

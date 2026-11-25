@@ -44,13 +44,13 @@ relations, is still future work. It has not been proven in this repository.
 ## License direction
 
 Civilian governments, public universities, and other institutions may use
-Local Cortex, and Flores AC may sell it to them. Military, intelligence, law
-enforcement, surveillance, border enforcement, and the named actors barred by
-the Parachute Public License stay barred.
+Local Cortex. Military, intelligence, law enforcement, surveillance, border
+enforcement, and the named actors barred by the Parachute Public License stay
+barred. Commercial terms (if any) are separate from this license draft.
 
-The exact limit on a third party reselling Local Cortex as their own product
-or as a competing hosted service is not chosen. MIT, Apache-2.0, AGPL-3.0,
-and Elastic License 2.0 were considered and not selected.
+Third-party redistribution / competing hosted service terms are not decided
+yet; keep that out of LICENSE until they are. MIT, Apache-2.0, AGPL-3.0, and
+Elastic License 2.0 were considered and not selected.
 
 ## Branches
 

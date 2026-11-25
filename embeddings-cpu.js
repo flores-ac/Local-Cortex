@@ -1,13 +1,14 @@
 /**
- * Vector Embeddings Module for Cursor-Cortex
+ * Vector Embeddings Module for Local Cortex
  *
  * Generate, store, and query vector embeddings for knowledge documents.
- * Uses pure TensorFlow.js (CPU) — avoids @tensorflow/tfjs-node, whose native
- * binding can hang indefinitely on some macOS setups and block MCP startup.
+ * Prefers @tensorflow/tfjs-node (native) for ~12x faster encode. MCP still
+ * lazy-loads this module so handshake is not blocked by the native binding.
  */
 
 import { Console } from 'node:console';
-import * as tf from '@tensorflow/tfjs';
+import './tfjs-node-polyfill.js';
+import * as tf from '@tensorflow/tfjs-node';
 import * as use from '@tensorflow-models/universal-sentence-encoder';
 import fs from 'fs/promises';
 import path from 'path';
@@ -50,7 +51,7 @@ function withStdoutSafeLogs(fn) {
 }
 
 /**
- * Initialize TensorFlow.js CPU backend and Universal Sentence Encoder model
+ * Initialize native TensorFlow backend and Universal Sentence Encoder model
  * @returns {Promise<Object>} The loaded model
  */
 async function initializeModel() {
@@ -67,7 +68,7 @@ async function initializeModel() {
   try {
     isModelLoading = true;
 
-    console.log('Loading Universal Sentence Encoder (TensorFlow.js CPU)...');
+    console.log('Loading Universal Sentence Encoder (tfjs-node native)...');
 
     await withStdoutSafeLogs(async () => {
       await tf.ready();
