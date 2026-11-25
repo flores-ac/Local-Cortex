@@ -34,13 +34,19 @@ describe('Local Cortex Testing Infrastructure', () => {
     assert.ok(indexSrc.includes('@modelcontextprotocol/sdk'));
   });
 
-  test('tfjs-node is not a runtime dependency', async () => {
+  test('tfjs-node is a runtime dependency (native encode)', async () => {
     const packageData = JSON.parse(
       await fs.readFile(path.join(root, 'package.json'), 'utf8'),
     );
     assert.ok(
-      !packageData.dependencies?.['@tensorflow/tfjs-node'],
-      'tfjs-node must stay removed (MCP hang / unused native build)',
+      packageData.dependencies?.['@tensorflow/tfjs-node'],
+      'tfjs-node required for native embeddings; MCP must lazy-load embeddings-cpu.js',
+    );
+    const indexSrc = await fs.readFile(path.join(root, 'index.js'), 'utf8');
+    assert.ok(
+      indexSrc.includes('loadEmbeddingsModule') &&
+        indexSrc.includes("import('./embeddings-cpu.js')"),
+      'embeddings must stay lazy-loaded so native TF cannot block MCP handshake',
     );
   });
 

@@ -887,14 +887,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return currentProject !== fileProject && currentProject !== 'all';
     }
 
-    // Ensure directory exists
+    // Ensure write-root directory exists.
+    // Do NOT use storageAccess here: that succeeds when the dir only exists under
+    // legacy ~/.cursor-cortex, then fs.writeFile fails on the missing local path.
     async function ensureDirectoryExists(filePath) {
       const dir = path.dirname(filePath);
-      try {
-        await storageAccess(dir);
-      } catch {
-        await fs.mkdir(dir, { recursive: true });
-      }
+      await fs.mkdir(dir, { recursive: true });
     }
 
     // Format current date and time
@@ -2086,35 +2084,33 @@ All changes:
         
         console.log(`Starting embedding generation${forceRegenerate ? ' (force mode)' : ''}...`);
         
-        // Import the embedding generation module
-        const embeddingsModule = await import('./generate-all-embeddings-cpu.js');
+        // Import the runner only — do not execSync a second process.
+        // (Old code imported the script, which auto-ran main(), then execSync ran it again.)
+        const { generateAllEmbeddings } = await import('./generate-all-embeddings-cpu.js');
         
-        // Build command args
-        const args = [];
-        if (forceRegenerate) args.push('--force');
-        if (verbose) args.push('--verbose');
-        
-        // Run the embedding generation (this will take time)
         const startTime = Date.now();
-        const { execSync } = await import('child_process');
-        
-        // Get the directory where index.js is located
-        const scriptDir = path.dirname(new URL(import.meta.url).pathname);
-        const command = `node ${path.join(scriptDir, 'generate-all-embeddings-cpu.js')} ${args.join(' ')}`;
-        
-        const output = execSync(command, { 
-          cwd: scriptDir,
-          encoding: 'utf8',
-          maxBuffer: 10 * 1024 * 1024 // 10MB buffer for large output
-        });
+        let output = '';
+        const origLog = console.log;
+        console.log = (...args) => {
+          const line = args.map(String).join(' ');
+          output += line + '\n';
+          // keep MCP stdout clean — log progress on stderr
+          console.error(line);
+        };
+        try {
+          await generateAllEmbeddings({ forceRegenerate, verbose, throwOnError: true });
+        } finally {
+          console.log = origLog;
+        }
         
         const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+        const clipped = output.length > 12000 ? output.slice(0, 12000) + '\n…(truncated)…\n' : output;
         
         return {
           content: [
             {
               type: 'text',
-              text: `# 🧠 Embedding Generation Complete\n\n**Duration**: ${duration} seconds\n**Mode**: ${forceRegenerate ? 'Force regenerate' : 'Generate new only'}\n\n## Output:\n\`\`\`\n${output}\n\`\`\`\n\n✅ Semantic search now available for all knowledge!`,
+              text: `# 🧠 Embedding Generation Complete\n\n**Duration**: ${duration} seconds\n**Mode**: ${forceRegenerate ? 'Force regenerate' : 'Generate new only'}\n\n## Output:\n\`\`\`\n${clipped}\n\`\`\`\n\n✅ Semantic search now available for all knowledge!`,
             },
           ],
         };

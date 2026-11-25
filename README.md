@@ -70,7 +70,7 @@ npm run setup
 
 That one command installs the MCP server **and** the Knowledge Explorer UI. Prefer it over a bare `npm install`.
 
-> **Note:** Universal Sentence Encoder’s package still *declares* tfjs 3.x peers (no newer USE release). We keep tfjs 4.x and satisfy npm via `overrides` — no `--legacy-peer-deps` required. Native `@tensorflow/tfjs-node` is not installed.
+> **Note:** Universal Sentence Encoder’s package still *declares* tfjs 3.x peers (no newer USE release). We keep tfjs 4.x and satisfy npm via `overrides` — no `--legacy-peer-deps` required. Embeddings use native `@tensorflow/tfjs-node` (lazy-loaded so MCP handshake is not blocked).
 
 ### 2. Get Full Path
 ```bash

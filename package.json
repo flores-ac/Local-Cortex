@@ -42,6 +42,7 @@
     "@tensorflow/tfjs-backend-cpu": "^4.22.0",
     "@tensorflow/tfjs-converter": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
+    "@tensorflow/tfjs-node": "^4.22.0",
     "adm-zip": "^0.6.1",
     "chalk": "^5.6.2",
     "commander": "^12.1.0",
