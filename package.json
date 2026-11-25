@@ -1,7 +1,7 @@
 {
   "name": "local-cortex",
   "version": "2.0.0-local.0",
-  "description": "Local Cortex is the local-first successor to Cursor Cortex: institutional memory for any MCP assistant, including companies, universities, and civilian governments.",
+  "description": "Local Cortex: local-first institutional memory for any MCP assistant, including companies, universities, and civilian governments.",
   "main": "index.js",
   "type": "module",
   "bin": {
@@ -64,7 +64,7 @@
     "mcp": {
       "command": "node index.js",
       "displayName": "Local Cortex",
-      "description": "Local-first institutional memory for any MCP assistant. Successor to Cursor Cortex.",
+      "description": "Local-first institutional memory for any MCP assistant.",
       "debug": true
     }
   },
